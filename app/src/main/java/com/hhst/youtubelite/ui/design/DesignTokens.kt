@@ -87,7 +87,10 @@ fun AppTheme(content: @Composable () -> Unit) {
         motion.value = readMotionScale(context.contentResolver)
         onPauseOrDispose { }
     }
-    CompositionLocalProvider(LocalAppColors provides if (darkTheme) DarkAppPalette else LightAppPalette,
+    CompositionLocalProvider(LocalAppColors provides if (!darkTheme) LightAppPalette else com.hhst.youtubelite.ui.theme.AppColorTheme.current.let { theme ->
+        if (theme == com.hhst.youtubelite.ui.theme.ColorTheme.Original) DarkAppPalette
+        else DarkAppPalette.copy(background = theme.background, surface = theme.surface, ghost = theme.surface)
+    },
         LocalMotionScale provides motion.value, LocalHideShorts provides rememberHideShorts()) {
         com.hhst.youtubelite.ui.theme.AppTheme(darkTheme = darkTheme) { content() }
     }

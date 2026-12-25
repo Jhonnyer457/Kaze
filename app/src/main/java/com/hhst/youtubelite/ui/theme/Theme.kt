@@ -103,7 +103,16 @@ fun AppTheme(
                 dynamicLightColorScheme(context)
             }
         }
-        darkTheme -> DarkColorScheme
+        darkTheme -> AppColorTheme.current.let { theme ->
+            if (theme == ColorTheme.Original) DarkColorScheme else DarkColorScheme.copy(
+                primary = theme.accent, onPrimary = theme.background,
+                background = theme.background, surface = theme.background,
+                surfaceDim = theme.background, surfaceContainerLowest = theme.background,
+                surfaceVariant = theme.surface, secondaryContainer = theme.surface,
+                surfaceContainerLow = theme.surface, surfaceContainer = theme.surface,
+                surfaceContainerHigh = theme.surface, surfaceContainerHighest = theme.surface,
+            )
+        }
         else -> LightColorScheme
     }
 

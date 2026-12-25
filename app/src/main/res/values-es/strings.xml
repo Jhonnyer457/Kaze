@@ -734,4 +734,5 @@
     <string name="chip_live">En directo</string>
     <string name="chip_news">Noticias</string>
     <string name="chip_sports">Deportes</string>
+    <string name="settings_colors">Colores</string>
 </resources>

@@ -58,6 +58,7 @@ class App : Application(), Configuration.Provider {
         registerActivityLifecycleCallbacks(com.hhst.youtubelite.player.PlaybackLifecycle())
         // Publish the persisted appearance before the first activity composes.
         get<com.hhst.youtubelite.extension.ExtensionManager>().let { prefs ->
+            com.hhst.youtubelite.ui.theme.AppColorTheme.current = prefs.colorTheme()
             com.hhst.youtubelite.ui.theme.AppAppearance.update(prefs.themeMode())
         }
     }

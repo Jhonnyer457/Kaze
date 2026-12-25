@@ -121,6 +121,16 @@ class ExtensionManager(private val store: PrefStore) {
         notifyChanged(PreferenceKeys.THEME_MODE)
     }
 
+    fun colorTheme(): com.hhst.youtubelite.ui.theme.ColorTheme =
+        com.hhst.youtubelite.ui.theme.ColorTheme.entries.firstOrNull { it.name == store.getString(prefKey("color_theme"), "") }
+            ?: com.hhst.youtubelite.ui.theme.ColorTheme.Original
+
+    fun setColorTheme(theme: com.hhst.youtubelite.ui.theme.ColorTheme) {
+        store.putString(prefKey("color_theme"), theme.name)
+        com.hhst.youtubelite.ui.theme.AppColorTheme.current = theme
+        bumpVersion()
+    }
+
     /** Persisted app language as a BCP-47 tag; empty means "follow the system". */
     fun appLanguage(): String = store.getString(prefKey(PreferenceKeys.APP_LANGUAGE), "")
 

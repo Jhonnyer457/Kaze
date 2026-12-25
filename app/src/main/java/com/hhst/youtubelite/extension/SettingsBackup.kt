@@ -26,6 +26,7 @@ data class SettingsBackupData(
     val download: DownloadBackupData? = null,
     val language: String? = null,
     val themeMode: Int? = null,
+    val colorTheme: String? = null,
     val player: Map<String, String>? = null,
 )
 
@@ -47,6 +48,7 @@ object SettingsBackup {
             hapticStrength = manager.hapticStrength(),
             language = manager.appLanguage(),
             themeMode = manager.themeMode().ordinal,
+            colorTheme = manager.colorTheme().name,
             player = PLAYER_KEYS.mapNotNull { key ->
                 playerCache().get(key, String::class.java)?.let { key to it }
             }.toMap(),
@@ -110,6 +112,8 @@ object SettingsBackup {
             data.themeMode?.let { index ->
                 com.hhst.youtubelite.ui.theme.ThemeMode.entries.getOrNull(index)?.let { manager.setThemeMode(it) }
             }
+            com.hhst.youtubelite.ui.theme.ColorTheme.entries.firstOrNull { it.name == data.colorTheme }
+                ?.let { manager.setColorTheme(it) }
             data.player?.forEach { (key, value) ->
                 if (key in PLAYER_KEYS && value.length <= 512)
                     playerCache().put(key, value, java.util.concurrent.TimeUnit.DAYS.toMillis(365))

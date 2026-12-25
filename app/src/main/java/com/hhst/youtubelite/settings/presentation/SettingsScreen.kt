@@ -133,6 +133,17 @@ private fun GeneralSettings(
             ThemeMode.Light -> R.string.settings_theme_light
             ThemeMode.Dark -> R.string.settings_theme_dark
         }), tag = "settings-row-theme", onClick = { themeDialog = true })
+    val manager: com.hhst.youtubelite.extension.ExtensionManager = org.koin.compose.koinInject()
+    var colorDialog by remember { mutableStateOf(false) }
+    SettingsRow(stringResource(R.string.settings_colors),
+        value = com.hhst.youtubelite.ui.theme.AppColorTheme.current.label,
+        tag = "settings-row-colors", onClick = { colorDialog = true })
+    if (colorDialog) ColorThemeDialog(
+        onSelect = { theme ->
+            manager.setColorTheme(theme)
+            if (theme != com.hhst.youtubelite.ui.theme.ColorTheme.Original) onSelectTheme(ThemeMode.Dark)
+        },
+        onDismiss = { colorDialog = false })
     SettingsRow(stringResource(R.string.settings_language),
         value = AppLocale.OPTIONS.firstOrNull { it.first == AppLocale.tag(context) }?.second
             ?: java.util.Locale.forLanguageTag(AppLocale.tag(context)).displayName,
