@@ -1,4 +1,5 @@
 package com.hhst.youtubelite.search.presentation
+import com.hhst.youtubelite.ui.theme.glassBackground
 import com.hhst.youtubelite.ui.design.labelResource
 import com.hhst.youtubelite.ui.design.CollapsingAppBar
 import com.hhst.youtubelite.ui.design.rememberAppBarCollapseState
@@ -76,7 +77,7 @@ fun SearchResultsScreen(
         LaunchedEffect(hideShorts, state.filters.type) {
             if (hideShorts && state.filters.type == SearchResultType.Shorts) onAction(SearchAction.SelectResultType(SearchResultType.All))
         }
-        BoxWithConstraints(modifier.fillMaxSize().nestedScroll(appBar.connection).background(DesignTokens.Background).testTag("search-results")) {
+        BoxWithConstraints(modifier.fillMaxSize().nestedScroll(appBar.connection).glassBackground().testTag("search-results")) {
             val width = maxWidth.value
             val height = maxHeight.value
             val listState = rememberLazyListState()
@@ -289,7 +290,7 @@ private fun SearchFilterBar(filters: SearchFilters, onAction: (SearchAction) -> 
 private fun SearchTopBar(query: String, onAction: (SearchAction) -> Unit, onBack: () -> Unit) {
     val fieldHeight = maxOf(32.dp, with(LocalDensity.current) { 22.sp.toDp() })
     val barHeight = maxOf(SearchResultsLayout.TopBarHeight.dp, fieldHeight)
-    Row(Modifier.fillMaxWidth().height(barHeight).background(DesignTokens.Background)
+    Row(Modifier.fillMaxWidth().height(barHeight).glassBackground()
         .testTag("search-topbar"), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(53.dp), contentAlignment = Alignment.CenterStart) {
             AppIconButton(AppIcon.Back, stringResource(R.string.a11y_back), onClick = onBack)

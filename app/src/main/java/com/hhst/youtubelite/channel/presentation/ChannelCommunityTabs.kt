@@ -1,5 +1,6 @@
 package com.hhst.youtubelite.channel.presentation
 
+import com.hhst.youtubelite.ui.theme.glassBackground
 import com.hhst.youtubelite.ui.design.labelResource
 import androidx.compose.ui.res.stringResource
 import com.hhst.youtubelite.R
@@ -402,7 +403,7 @@ private fun PostCard(
             )
             if (!expanded && overflow) {
                 Row(
-                    Modifier.align(Alignment.BottomEnd).background(DesignTokens.Background)
+                    Modifier.align(Alignment.BottomEnd).glassBackground()
                         .clickable(role = Role.Button) {
                             onAction(ChannelAction.TogglePostExpanded(post.identity))
                         }.testTag("channel-post-read-more-${post.identity.postId}"),

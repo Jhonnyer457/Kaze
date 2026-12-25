@@ -1,5 +1,6 @@
 package com.hhst.youtubelite.post.presentation
 
+import com.hhst.youtubelite.ui.theme.glassBackground
 import com.hhst.youtubelite.ui.design.labelResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -56,7 +57,7 @@ fun PostDetailScreen(
 ) {
     val commentsListState = rememberLazyListState()
     AppTheme {
-        Box(modifier.fillMaxSize().background(DesignTokens.Background).testTag("post-detail-page")) {
+        Box(modifier.fillMaxSize().glassBackground().testTag("post-detail-page")) {
             Column(Modifier.fillMaxSize().then(
                 if (state.overlay != PostDetailOverlay.None || state.commentsOpen) Modifier.clearAndSetSemantics {} else Modifier,
             )) {
@@ -120,7 +121,7 @@ private fun PostDetailTopBar(
 ) {
     val title = state.post?.text?.lineSequence()?.firstOrNull()?.takeIf { it.isNotBlank() } ?: stringResource(R.string.ui_post)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = PostLayout.DetailToolbar.dp).background(DesignTokens.Background)
+        Modifier.fillMaxWidth().heightIn(min = PostLayout.DetailToolbar.dp).glassBackground()
             .testTag("post-detail-topbar"),
         verticalAlignment = Alignment.CenterVertically,
     ) {

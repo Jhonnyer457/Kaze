@@ -1,5 +1,6 @@
 package com.hhst.youtubelite.ui.design
 
+import com.hhst.youtubelite.ui.theme.glassBackground
 import androidx.activity.compose.setContent
 
 import androidx.compose.foundation.Image
@@ -88,8 +89,11 @@ fun AppTheme(content: @Composable () -> Unit) {
         onPauseOrDispose { }
     }
     CompositionLocalProvider(LocalAppColors provides if (!darkTheme) LightAppPalette else com.hhst.youtubelite.ui.theme.AppColorTheme.current.let { theme ->
-        if (theme == com.hhst.youtubelite.ui.theme.ColorTheme.Original) DarkAppPalette
+        val base = if (theme == com.hhst.youtubelite.ui.theme.ColorTheme.Original) DarkAppPalette
         else DarkAppPalette.copy(background = theme.background, surface = theme.surface, ghost = theme.surface)
+        if (!com.hhst.youtubelite.ui.theme.AppColorTheme.glass) base
+        else base.copy(surface = Color.White.copy(alpha = .09f), ghost = Color.White.copy(alpha = .12f),
+            border = Color.White.copy(alpha = .16f))
     },
         LocalMotionScale provides motion.value, LocalHideShorts provides rememberHideShorts()) {
         com.hhst.youtubelite.ui.theme.AppTheme(darkTheme = darkTheme) { content() }
@@ -99,7 +103,7 @@ fun AppTheme(content: @Composable () -> Unit) {
 fun androidx.activity.ComponentActivity.setAppContent(content: @Composable () -> Unit) {
     setContent {
         AppTheme {
-            Box(Modifier.fillMaxSize().background(DesignTokens.Background)) { content() }
+            Box(Modifier.fillMaxSize().glassBackground()) { content() }
         }
     }
 }

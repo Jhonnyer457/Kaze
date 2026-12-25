@@ -59,6 +59,7 @@ class App : Application(), Configuration.Provider {
         // Publish the persisted appearance before the first activity composes.
         get<com.hhst.youtubelite.extension.ExtensionManager>().let { prefs ->
             com.hhst.youtubelite.ui.theme.AppColorTheme.current = prefs.colorTheme()
+            com.hhst.youtubelite.ui.theme.AppColorTheme.glass = prefs.glass()
             com.hhst.youtubelite.ui.theme.AppAppearance.update(prefs.themeMode())
         }
     }

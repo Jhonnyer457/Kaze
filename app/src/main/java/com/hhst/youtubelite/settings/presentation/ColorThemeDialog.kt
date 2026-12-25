@@ -36,7 +36,13 @@ fun ColorThemeDialog(onSelect: (ColorTheme) -> Unit, onDismiss: () -> Unit) {
         title = { Text(stringResource(R.string.settings_colors)) },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.ok)) } },
         text = {
-            LazyVerticalGrid(GridCells.Fixed(3), Modifier.heightIn(max = 420.dp),
+            Column {
+            val manager: com.hhst.youtubelite.extension.ExtensionManager = org.koin.compose.koinInject()
+            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.settings_glass), Modifier.weight(1f))
+                androidx.compose.material3.Switch(AppColorTheme.glass, onCheckedChange = { manager.setGlass(it) })
+            }
+            LazyVerticalGrid(GridCells.Fixed(3), Modifier.heightIn(max = 380.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(ColorTheme.entries.toList()) { theme ->
                     val shape = RoundedCornerShape(12.dp)
@@ -56,6 +62,7 @@ fun ColorThemeDialog(onSelect: (ColorTheme) -> Unit, onDismiss: () -> Unit) {
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     }
                 }
+            }
             }
         },
     )

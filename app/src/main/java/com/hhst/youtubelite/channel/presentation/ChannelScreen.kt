@@ -1,4 +1,5 @@
 package com.hhst.youtubelite.channel.presentation
+import com.hhst.youtubelite.ui.theme.glassBackground
 import androidx.compose.ui.res.pluralStringResource
 import com.hhst.youtubelite.ui.design.labelResource
 import com.hhst.youtubelite.ui.design.CollapsingAppBar
@@ -109,7 +110,7 @@ fun ChannelScreen(
         LaunchedEffect(hideShorts, state.selectedTab) {
             if (hideShorts && state.selectedTab == ChannelTab.Shorts) onAction(ChannelAction.SelectTab(ChannelTab.Home))
         }
-        BoxWithConstraints(modifier.fillMaxSize().nestedScroll(appBar.connection).background(DesignTokens.Background).testTag("channel-page")) {
+        BoxWithConstraints(modifier.fillMaxSize().nestedScroll(appBar.connection).glassBackground().testTag("channel-page")) {
             val width = maxWidth.value
             val height = maxHeight.value
             val homeState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
@@ -322,7 +323,7 @@ private fun ChannelNavigationBar(signedIn: Boolean, onAction: (ChannelAction) ->
 @Composable
 private fun ChannelTopBar(state: ChannelUiState, onBack: () -> Unit, onAction: (ChannelAction) -> Unit) {
     val title = (state.content as? ChannelContent.Ready)?.page?.profile?.name ?: ""
-    Row(Modifier.fillMaxWidth().height(ChannelLayout.ToolbarHeight.dp).background(DesignTokens.Background)
+    Row(Modifier.fillMaxWidth().height(ChannelLayout.ToolbarHeight.dp).glassBackground()
         .testTag("channel-topbar"), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(53.dp), contentAlignment = Alignment.CenterStart) {
             AppIconButton(AppIcon.Back, stringResource(R.string.a11y_close_channel_page), diameter = 48.dp) { onBack() }
@@ -385,7 +386,7 @@ internal fun ChannelTabBar(selected: ChannelTab, onAction: (ChannelAction) -> Un
         }
     }
     val ink = DesignTokens.Ink
-    Column(Modifier.fillMaxWidth().background(DesignTokens.Background).testTag("channel-tabbar")) {
+    Column(Modifier.fillMaxWidth().glassBackground().testTag("channel-tabbar")) {
         Box(Modifier.fillMaxWidth().height(ChannelLayout.TabBarHeight.dp)
             .onSizeChanged { strip.viewport = it.width }
             .horizontalScroll(scroll).testTag("channel-tabs-row")) {

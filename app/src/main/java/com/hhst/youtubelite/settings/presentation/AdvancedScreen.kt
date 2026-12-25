@@ -1,5 +1,6 @@
 package com.hhst.youtubelite.settings.presentation
 
+import com.hhst.youtubelite.ui.theme.glassBackground
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,7 +48,7 @@ fun AdvancedScreen(
     modifier: Modifier = Modifier,
     onGestureChange: (Map<String, Boolean>) -> Unit = { values -> values.forEach { (key, value) -> onToggle(key, value) } },
 ) {
-    Column(modifier.fillMaxSize().background(DesignTokens.Background).testTag("advanced-screen")) {
+    Column(modifier.fillMaxSize().glassBackground().testTag("advanced-screen")) {
         AdvancedTopBar(stringResource(R.string.settings_advanced), onBack)
         Box(Modifier.fillMaxWidth().weight(1f)) {
             Column(Modifier.align(Alignment.TopCenter).widthIn(max = 720.dp).fillMaxWidth().fillMaxHeight()

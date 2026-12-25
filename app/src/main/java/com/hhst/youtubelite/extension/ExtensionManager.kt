@@ -125,6 +125,14 @@ class ExtensionManager(private val store: PrefStore) {
         com.hhst.youtubelite.ui.theme.ColorTheme.entries.firstOrNull { it.name == store.getString(prefKey("color_theme"), "") }
             ?: com.hhst.youtubelite.ui.theme.ColorTheme.Original
 
+    fun glass(): Boolean = store.getBool(prefKey("glass"), true)
+
+    fun setGlass(enabled: Boolean) {
+        store.putBool(prefKey("glass"), enabled)
+        com.hhst.youtubelite.ui.theme.AppColorTheme.glass = enabled
+        bumpVersion()
+    }
+
     fun setColorTheme(theme: com.hhst.youtubelite.ui.theme.ColorTheme) {
         store.putString(prefKey("color_theme"), theme.name)
         com.hhst.youtubelite.ui.theme.AppColorTheme.current = theme

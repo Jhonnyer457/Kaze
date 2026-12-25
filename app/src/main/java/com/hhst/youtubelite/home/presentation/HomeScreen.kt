@@ -1,5 +1,6 @@
 package com.hhst.youtubelite.home.presentation
 
+import com.hhst.youtubelite.ui.theme.glassBackground
 import com.hhst.youtubelite.ui.design.reasonResources
 import com.hhst.youtubelite.ui.design.labelResource
 import androidx.compose.foundation.*
@@ -64,7 +65,7 @@ fun HomeScreen(state: HomeUiState, onAction: (HomeAction) -> Unit, modifier: Mod
     postInteractions: com.hhst.youtubelite.post.presentation.PostCardInteractions? = null) {
     AppTheme {
         val hideShorts = state.hideShorts || LocalHideShorts.current
-        BoxWithConstraints(modifier.fillMaxSize().background(DesignTokens.Background).testTag("home-screen")) {
+        BoxWithConstraints(modifier.fillMaxSize().glassBackground().testTag("home-screen")) {
             val width = maxWidth.value
             val currentWidth by rememberUpdatedState(width)
             val chipExtraHeight = with(LocalDensity.current) { (20.sp.toDp() - 20.dp).coerceAtLeast(0.dp) }
@@ -172,10 +173,10 @@ fun HomeScreen(state: HomeUiState, onAction: (HomeAction) -> Unit, modifier: Mod
                         HomeContent.Loading -> Box(Modifier.fillMaxSize()) {
                             HomeSkeleton(width, feedTopInset)
                             // Keep navigation and card anchors in place while the first page loads.
-                            Box(Modifier.offset(y = DesignTokens.TopBarHeight).background(DesignTokens.Background)) {
+                            Box(Modifier.offset(y = DesignTokens.TopBarHeight).glassBackground()) {
                                 ChipStrip(state.selectedChip, state.chips, catalogMode, onAction)
                             }
-                            Box(Modifier.background(DesignTokens.Background)) { HomeTopBar(onAction) }
+                            Box(Modifier.glassBackground()) { HomeTopBar(onAction) }
                         }
                         is HomeContent.Feed -> Box(Modifier.fillMaxSize()) {
                             // Pull moves the feed rows only; the chrome stack keeps its place.
@@ -203,8 +204,8 @@ fun HomeScreen(state: HomeUiState, onAction: (HomeAction) -> Unit, modifier: Mod
                                 }
                             }
                             }
-                            Box(Modifier.graphicsLayer { translationY = (48f - chromeTravel * chromeOffset) * density }.background(DesignTokens.Background)) { ChipStrip(state.selectedChip, state.chips, content.page.catalog != null, onAction) }
-                            Box(Modifier.graphicsLayer { translationY = -48f * chromeOffset * density }.background(DesignTokens.Background)) { HomeTopBar(onAction) }
+                            Box(Modifier.graphicsLayer { translationY = (48f - chromeTravel * chromeOffset) * density }.glassBackground()) { ChipStrip(state.selectedChip, state.chips, content.page.catalog != null, onAction) }
+                            Box(Modifier.graphicsLayer { translationY = -48f * chromeOffset * density }.glassBackground()) { HomeTopBar(onAction) }
                         }
                     }
                     val refreshAnchor = if (state.content is HomeContent.Feed)

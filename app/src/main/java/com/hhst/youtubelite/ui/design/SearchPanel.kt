@@ -1,5 +1,6 @@
 package com.hhst.youtubelite.ui.design
 
+import com.hhst.youtubelite.ui.theme.glassBackground
 import com.hhst.youtubelite.ui.design.appPaneTitle
 import androidx.compose.foundation.*
 import androidx.activity.compose.BackHandler
@@ -97,7 +98,7 @@ internal fun SearchPanel(
     Column(Modifier.fillMaxWidth().graphicsLayer {
         alpha = reveal.value
         translationY = -4.dp.toPx() * (1f - reveal.value)
-    }.background(DesignTokens.Background).testTag("search-overlay").appPaneTitle(R.string.a11y_search_youtube)) {
+    }.glassBackground().testTag("search-overlay").appPaneTitle(R.string.a11y_search_youtube)) {
         Row(Modifier.fillMaxWidth().height(toolbarHeight).background(
             if (DesignTokens.Background == Color.White) Color(0xFFF1F1F1) else DesignTokens.Surface), verticalAlignment = Alignment.CenterVertically) {
             AppIconButton(AppIcon.Back, stringResource(R.string.a11y_back), onClick = close, modifier = Modifier.testTag("search-panel-back"))

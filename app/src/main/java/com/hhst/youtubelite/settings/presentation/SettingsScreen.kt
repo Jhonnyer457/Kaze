@@ -1,5 +1,6 @@
 package com.hhst.youtubelite.settings.presentation
 
+import com.hhst.youtubelite.ui.theme.glassBackground
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -58,7 +59,7 @@ fun SettingsScreen(
     onSelectTheme: (ThemeMode) -> Unit = {},
     onSelectLanguage: (String) -> Unit = {},
 ) {
-    Column(modifier.fillMaxSize().background(DesignTokens.Background).testTag("settings-screen")) {
+    Column(modifier.fillMaxSize().glassBackground().testTag("settings-screen")) {
         SettingsTopBar(stringResource(when (page) {
             SettingsPage.Home -> R.string.settings_title
             SettingsPage.General -> R.string.settings_general

@@ -1,5 +1,6 @@
 package com.hhst.youtubelite.ui.about
 
+import com.hhst.youtubelite.ui.theme.glassBackground
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -44,7 +45,7 @@ fun AboutScreen(label: String, version: String, onClose: () -> Unit, busy: Boole
     onSource: () -> Unit, onUpdate: () -> Unit, onRelease: () -> Unit, onClear: () -> Unit, onExport: () -> Unit,
     onSave: () -> Unit = {}) {
     BackHandler { onClose() }
-    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = {
+    Scaffold(modifier = Modifier.glassBackground(), containerColor = androidx.compose.ui.graphics.Color.Transparent, topBar = {
         TopAppBar(title = { Text(stringResource(R.string.about), style = MaterialTheme.typography.titleLarge) },
             expandedHeight = settingsAppBarHeight(),
             navigationIcon = { IconButton(onClick = onClose) { Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.navigate_back)) } })

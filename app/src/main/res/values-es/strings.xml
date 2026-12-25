@@ -735,4 +735,5 @@
     <string name="chip_news">Noticias</string>
     <string name="chip_sports">Deportes</string>
     <string name="settings_colors">Colores</string>
+    <string name="settings_glass">Efecto cristal</string>
 </resources>

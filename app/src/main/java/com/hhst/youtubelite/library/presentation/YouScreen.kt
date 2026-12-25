@@ -1,5 +1,6 @@
 package com.hhst.youtubelite.library.presentation
 
+import com.hhst.youtubelite.ui.theme.glassBackground
 import com.hhst.youtubelite.ui.design.CollapsingAppBar
 import com.hhst.youtubelite.ui.design.rememberAppBarCollapseState
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -39,7 +40,7 @@ import com.hhst.youtubelite.R
 @Composable
 fun YouScreen(state: LibraryUiState, onAction: (LibraryAction) -> Unit, modifier: Modifier = Modifier) {
     val appBar = rememberAppBarCollapseState(enabled = state.overlay == LibraryOverlay.None && state.content is LibraryContent.Ready)
-    BoxWithConstraints(modifier.fillMaxSize().background(DesignTokens.Background).testTag("you-screen").nestedScroll(appBar.connection)) {
+    BoxWithConstraints(modifier.fillMaxSize().glassBackground().testTag("you-screen").nestedScroll(appBar.connection)) {
         val width = maxWidth.value
         val listState = rememberLibraryListState()
         Column(Modifier.fillMaxSize().then(if (state.overlay != LibraryOverlay.None) Modifier.clearAndSetSemantics {} else Modifier)) {
@@ -196,7 +197,7 @@ private fun ShelfHeader(label: String, onSeeAll: () -> Unit) {
 fun HistoryScreen(state: HistoryUiState, onAction: (LibraryAction) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val appBar = rememberAppBarCollapseState(enabled = state.overlay == LibraryOverlay.None && state.content is HistoryContent.Ready)
     val listState = androidx.compose.runtime.saveable.rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-    BoxWithConstraints(modifier.fillMaxSize().background(DesignTokens.Background).testTag("history-screen").nestedScroll(appBar.connection)) {
+    BoxWithConstraints(modifier.fillMaxSize().glassBackground().testTag("history-screen").nestedScroll(appBar.connection)) {
         val width = maxWidth.value
         Column(Modifier.fillMaxSize()) {
         CollapsingAppBar(appBar) {
@@ -273,7 +274,7 @@ fun CollectionScreen(state: CollectionUiState,
                      onAction: (LibraryAction) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val appBar = rememberAppBarCollapseState(enabled = state.overlay == LibraryOverlay.None && state.content is CollectionContent.Ready)
     val listState = androidx.compose.runtime.saveable.rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-    Column(modifier.fillMaxSize().background(DesignTokens.Background).testTag("playlists-screen").nestedScroll(appBar.connection)) {
+    Column(modifier.fillMaxSize().glassBackground().testTag("playlists-screen").nestedScroll(appBar.connection)) {
         CollapsingAppBar(appBar) {
             LibrarySubPageBar(stringResource(R.string.ui_playlists), onBack, onAction)
 

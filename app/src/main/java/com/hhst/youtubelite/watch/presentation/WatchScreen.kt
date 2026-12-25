@@ -2,6 +2,7 @@
 
 package com.hhst.youtubelite.watch.presentation
 
+import com.hhst.youtubelite.ui.theme.glassBackground
 import com.hhst.youtubelite.ui.design.reasonResources
 import com.hhst.youtubelite.ui.design.labelResource
 import androidx.compose.foundation.Image
@@ -82,7 +83,7 @@ fun WatchScreen(
     val compactRelatedScroll = rememberSaveable(state.videoId, saver = LazyListState.Saver) { LazyListState() }
     val wideRelatedScroll = rememberSaveable(state.videoId, saver = LazyListState.Saver) { LazyListState() }
     AppTheme {
-        Box(modifier.fillMaxSize().then(if (drawBackground) Modifier.background(DesignTokens.Background) else Modifier).testTag("watch-screen")) {
+        Box(modifier.fillMaxSize().then(if (drawBackground) Modifier.glassBackground() else Modifier).testTag("watch-screen")) {
             BoxWithConstraints(
                 Modifier.fillMaxSize().then(
                     if (state.overlay is WatchOverlay.ItemMenu || state.overlay is WatchOverlay.Save ||

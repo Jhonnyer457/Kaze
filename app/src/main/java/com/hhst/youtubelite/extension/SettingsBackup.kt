@@ -27,6 +27,7 @@ data class SettingsBackupData(
     val language: String? = null,
     val themeMode: Int? = null,
     val colorTheme: String? = null,
+    val glass: Boolean? = null,
     val player: Map<String, String>? = null,
 )
 
@@ -49,6 +50,7 @@ object SettingsBackup {
             language = manager.appLanguage(),
             themeMode = manager.themeMode().ordinal,
             colorTheme = manager.colorTheme().name,
+            glass = manager.glass(),
             player = PLAYER_KEYS.mapNotNull { key ->
                 playerCache().get(key, String::class.java)?.let { key to it }
             }.toMap(),
@@ -114,6 +116,7 @@ object SettingsBackup {
             }
             com.hhst.youtubelite.ui.theme.ColorTheme.entries.firstOrNull { it.name == data.colorTheme }
                 ?.let { manager.setColorTheme(it) }
+            data.glass?.let { manager.setGlass(it) }
             data.player?.forEach { (key, value) ->
                 if (key in PLAYER_KEYS && value.length <= 512)
                     playerCache().put(key, value, java.util.concurrent.TimeUnit.DAYS.toMillis(365))

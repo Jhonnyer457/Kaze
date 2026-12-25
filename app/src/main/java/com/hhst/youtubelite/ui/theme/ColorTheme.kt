@@ -26,4 +26,5 @@ enum class ColorTheme(val label: String, val background: Color, val surface: Col
 
 object AppColorTheme {
     var current by mutableStateOf(ColorTheme.Original)
+    var glass by mutableStateOf(true)
 }

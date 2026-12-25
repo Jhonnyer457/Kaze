@@ -1,5 +1,6 @@
 package com.hhst.youtubelite.subscriptions.presentation
 
+import com.hhst.youtubelite.ui.theme.glassBackground
 import com.hhst.youtubelite.ui.design.labelResource
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -76,7 +77,7 @@ import kotlin.math.roundToInt
 
 @Composable
 fun SubscriptionsScreen(state: SubscriptionsUiState, onAction: (SubscriptionsAction) -> Unit, modifier: Modifier = Modifier) {
-    BoxWithConstraints(modifier.fillMaxSize().background(DesignTokens.Background).testTag("subscriptions-screen")) {
+    BoxWithConstraints(modifier.fillMaxSize().glassBackground().testTag("subscriptions-screen")) {
         val width = maxWidth.value
         val gridState = rememberLazyGridState()
         val channelListState = rememberLazyListState()
@@ -431,7 +432,7 @@ internal fun SubscriptionsError(onRetry: () -> Unit) {
 
 @Composable
 private fun ChannelsOverlay(channels: SubscriptionsChannels, listState: LazyListState, onAction: (SubscriptionsAction) -> Unit, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxSize().background(DesignTokens.Background).testTag("channels-overlay")) {
+    Box(modifier.fillMaxSize().glassBackground().testTag("channels-overlay")) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().heightIn(min = DesignTokens.TopBarHeight), verticalAlignment = Alignment.CenterVertically) {
                 AppIconButton(AppIcon.Back, stringResource(R.string.a11y_back), diameter = 48.dp) { onAction(SubscriptionsAction.CloseChannels) }

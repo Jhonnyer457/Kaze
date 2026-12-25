@@ -740,4 +740,5 @@
     <string name="chip_news">News</string>
     <string name="chip_sports">Sports</string>
     <string name="settings_colors">Colors</string>
+    <string name="settings_glass">Glass effect</string>
 </resources>

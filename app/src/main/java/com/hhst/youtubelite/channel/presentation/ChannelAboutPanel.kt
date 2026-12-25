@@ -1,5 +1,6 @@
 package com.hhst.youtubelite.channel.presentation
 
+import com.hhst.youtubelite.ui.theme.glassBackground
 import com.hhst.youtubelite.ui.design.appPaneTitle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -59,7 +60,7 @@ fun ChannelAboutPanel(profile: ChannelProfile, width: Float, height: Float, onAc
         .then(panelMotion)
         .then(drag.panelModifier)
         .clip(RoundedCornerShape(topStart = if (square) 0.dp else 12.dp, topEnd = if (square) 0.dp else 12.dp))
-        .background(DesignTokens.Background).pointerInput(Unit) { detectTapGestures {} }
+        .glassBackground().pointerInput(Unit) { detectTapGestures {} }
         .appPaneTitle(R.string.download_size_estimate, profile.name).testTag("channel-about-panel")) {
         Column(Modifier.fillMaxWidth().then(drag.handleModifier).testTag("channel-about-drag-header")) {
         Box(Modifier.fillMaxWidth().height(12.dp).padding(top = 8.dp), contentAlignment = Alignment.TopCenter) {

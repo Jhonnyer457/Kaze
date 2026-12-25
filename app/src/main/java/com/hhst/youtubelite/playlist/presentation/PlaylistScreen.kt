@@ -1,4 +1,5 @@
 package com.hhst.youtubelite.playlist.presentation
+import com.hhst.youtubelite.ui.theme.glassBackground
 import com.hhst.youtubelite.ui.design.appDescription
 import com.hhst.youtubelite.ui.design.labelResource
 import com.hhst.youtubelite.ui.design.CollapsingAppBar
@@ -52,7 +53,7 @@ import com.hhst.youtubelite.R
 fun PlaylistScreen(state: PlaylistUiState, onAction: (PlaylistAction) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val appBar = rememberAppBarCollapseState(state.playlistId, enabled = state.overlay == PlaylistOverlay.None && state.content is PlaylistContent.Ready)
     AppTheme {
-        BoxWithConstraints(modifier.fillMaxSize().nestedScroll(appBar.connection).background(DesignTokens.Background).testTag("playlist-page")) {
+        BoxWithConstraints(modifier.fillMaxSize().nestedScroll(appBar.connection).glassBackground().testTag("playlist-page")) {
             val width = maxWidth.value
             val viewport = rememberUpdatedState(width)
             val listState = rememberLazyListState()

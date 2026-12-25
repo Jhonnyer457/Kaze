@@ -74,7 +74,7 @@ fun AppTopAppBar(
     actions: @Composable RowScope.() -> Unit = {},
     expandedHeight: Dp = settingsAppBarHeight(),
     colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = if (com.hhst.youtubelite.ui.theme.AppColorTheme.glass) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.background,
         scrolledContainerColor = MaterialTheme.colorScheme.background,
     ),
 ) = TopAppBar(title = title, modifier = modifier, navigationIcon = navigationIcon,

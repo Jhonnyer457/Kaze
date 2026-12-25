@@ -1,5 +1,6 @@
 package com.hhst.youtubelite.explore.presentation
 
+import com.hhst.youtubelite.ui.theme.glassBackground
 import com.hhst.youtubelite.ui.design.labelResource
 import com.hhst.youtubelite.ui.design.CollapsingAppBar
 import com.hhst.youtubelite.ui.design.rememberAppBarCollapseState
@@ -65,7 +66,7 @@ import com.hhst.youtubelite.dearrow.VideoArtwork
 @Composable
 fun ExploreScreen(state: ExploreUiState, onAction: (ExploreAction) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val appBar = rememberAppBarCollapseState(state.category, enabled = state.content is ExploreContent.Ready)
-    BoxWithConstraints(modifier.fillMaxSize().background(DesignTokens.Background).testTag("explore-screen").nestedScroll(appBar.connection)) {
+    BoxWithConstraints(modifier.fillMaxSize().glassBackground().testTag("explore-screen").nestedScroll(appBar.connection)) {
         val width = maxWidth.value
         // Scroll positions are retained per category (and per shelf) across tab switches
         // AND configuration rebuilds (saved via savers, not plain remember).
