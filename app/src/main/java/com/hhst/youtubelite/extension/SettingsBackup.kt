@@ -24,9 +24,15 @@ data class SettingsBackupData(
     val preferences: Map<String, Boolean>? = null,
     val hapticStrength: Int? = null,
     val download: DownloadBackupData? = null,
+    val language: String? = null,
+    val themeMode: Int? = null,
+    val player: Map<String, String>? = null,
 )
 
 object SettingsBackup {
+    private val PLAYER_KEYS = listOf("player:speed", "player:quality", "player:loop_mode", "player:shorts_loop_mode",
+        "player:subtitle_language", "player:subtitle_off", "player:resize_mode", "player:subtitle_style")
+    private fun playerCache() = org.koin.java.KoinJavaComponent.getKoin().get<com.hhst.youtubelite.core.JsonCache>()
     const val SCHEMA = "kaze-settings"
     /** Backups from newer app versions are refused instead of half-applied. */
     const val VERSION = 1
@@ -39,6 +45,11 @@ object SettingsBackup {
             version = VERSION,
             preferences = manager.allPreferences(),
             hapticStrength = manager.hapticStrength(),
+            language = manager.appLanguage(),
+            themeMode = manager.themeMode().ordinal,
+            player = PLAYER_KEYS.mapNotNull { key ->
+                playerCache().get(key, String::class.java)?.let { key to it }
+            }.toMap(),
             download = DownloadBackupData(
                 wifiOnly = downloadPrefs.wifiOnly(),
                 maxConnections = downloadPrefs.maxConnections(),
@@ -95,6 +106,14 @@ object SettingsBackup {
             }
             if (data.preferences != null || data.hapticStrength != null)
                 manager.importPreferences(data.preferences.orEmpty(), data.hapticStrength)
+            data.language?.takeIf { it.length <= 35 }?.let { manager.setAppLanguage(it) }
+            data.themeMode?.let { index ->
+                com.hhst.youtubelite.ui.theme.ThemeMode.entries.getOrNull(index)?.let { manager.setThemeMode(it) }
+            }
+            data.player?.forEach { (key, value) ->
+                if (key in PLAYER_KEYS && value.length <= 512)
+                    playerCache().put(key, value, java.util.concurrent.TimeUnit.DAYS.toMillis(365))
+            }
             data.download?.let { download ->
                 download.wifiOnly?.let { downloadPrefs.setWifiOnly(it) }
                 download.maxConnections?.let { downloadPrefs.setMaxConnections(it) }

@@ -732,4 +732,6 @@
     <string name="signin_error_connection">No connection. Check the network and try again.</string>
     <string name="signin_error_refused">YouTube refused the sign-in. Try again.</string>
     <string name="signin_error_failed">Sign-in failed. Try again.</string>
+    <string name="settings_auto_fullscreen">Rotate to full screen</string>
+    <string name="settings_auto_fullscreen_summary">Go full screen when you turn the phone sideways</string>
 </resources>

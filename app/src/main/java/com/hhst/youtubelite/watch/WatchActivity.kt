@@ -682,8 +682,41 @@ class WatchActivity : com.hhst.youtubelite.player.PlaybackActivity(), com.hhst.y
         if (!fixtures) playerViewModel.openVideo(id, intent.startSecondsExtra())
     }
 
+    private val tiltListener by lazy {
+        object : android.view.OrientationEventListener(this) {
+            override fun onOrientationChanged(degrees: Int) {
+                if (degrees == ORIENTATION_UNKNOWN) return
+                val prefs = org.koin.java.KoinJavaComponent.getKoin().get<com.hhst.youtubelite.extension.ExtensionManager>()
+                playerViewModel.onPhysicalOrientation(degrees,
+                    prefs.isEnabled(com.hhst.youtubelite.extension.PreferenceKeys.AUTO_FULLSCREEN), inPip.value)
+            }
+        }
+    }
+
+    private fun hideBarsIfFullscreen() {
+        window.decorView.post {
+            if (inPip.value || !playerViewModel.uiState.value.withWatchPresentation(miniHandoffState).fullscreen) return@post
+            androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).apply {
+                systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            }
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        hideBarsIfFullscreen()
+    }
+
+    override fun onPause() {
+        tiltListener.disable()
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
+        if (tiltListener.canDetectOrientation()) tiltListener.enable()
+        hideBarsIfFullscreen()
         miniHandoffPending = false
         localMiniCollapse = false
         afterMiniCollapse = null
@@ -700,6 +733,7 @@ class WatchActivity : com.hhst.youtubelite.player.PlaybackActivity(), com.hhst.y
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         watchWindowFocused = hasFocus
+        if (hasFocus) hideBarsIfFullscreen()
     }
 
     private fun applyWatchWindowBackground(color: Int) {

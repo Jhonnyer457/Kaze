@@ -17,6 +17,7 @@ object PreferenceKeys {
     const val ENABLE_AUTOPLAY = "enable_autoplay"
     const val ENABLE_BACKGROUND_PLAY = "enable_background_play"
     const val ENABLE_PIP = "enable_pip"
+    const val AUTO_FULLSCREEN = "auto_fullscreen"
     const val ENABLE_IN_APP_MINI_PLAYER = "enable_in_app_mini_player"
     const val DATA_SAVER = "data_saver"
 
@@ -93,6 +94,7 @@ object PreferenceKeys {
         ENABLE_BACKGROUND_PLAY to true,
         ENABLE_AUTOPLAY to true,
         ENABLE_PIP to true,
+        AUTO_FULLSCREEN to true,
         ENABLE_IN_APP_MINI_PLAYER to true,
         DATA_SAVER to false,
         REMEMBER_RESIZE_MODE to false,

@@ -197,6 +197,9 @@ fun SettingsDataScreen(
                 TextButton(
                     onClick = {
                         SettingsBackup.apply(backup, manager, downloadPrefs)
+                        backup.language?.let {
+                            if (!com.hhst.youtubelite.core.AppLocale.apply(context, it)) (context as? android.app.Activity)?.recreate()
+                        }
                         pendingImport = null
                         importDone = true
                     },

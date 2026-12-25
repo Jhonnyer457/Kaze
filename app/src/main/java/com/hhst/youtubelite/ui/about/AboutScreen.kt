@@ -52,20 +52,14 @@ fun AboutScreen(label: String, version: String, onClose: () -> Unit, busy: Boole
         ConstrainedPage(Modifier.padding(padding), maxWidth = 720.dp) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(SettingsTokens.GroupGap)) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Image(painterResource(R.drawable.ic_launcher_monochrome), label, Modifier.size(40.dp), contentScale = ContentScale.Fit,
-                        colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurface))
-                    Spacer(Modifier.width(16.dp))
-                    Column {
-                        Text(label, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium)
-                        Text(version, fontSize = 12.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Image(painterResource(R.drawable.ic_launcher_foreground), label, Modifier.size(200.dp), contentScale = ContentScale.Fit)
+                    Text(label, fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Medium)
+                    Text(version, fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 AboutRow(stringResource(R.string.about_source), onClick = onSource)
                 AboutRow(stringResource(R.string.about_check_update), !busy, onUpdate)
                 AboutRow(stringResource(R.string.about_releases), onClick = onRelease)
-                Text("Kaze, por Jhonnyer457. Basado en Litube de HydeYYHH. Licencia GPL-3.0.",
-                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(16.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
                 AboutRow(stringResource(R.string.about_clear_cache), !busy, onClear)
                 AboutRow(stringResource(R.string.about_export_logs), !busy, onExport)

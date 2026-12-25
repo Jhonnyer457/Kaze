@@ -174,6 +174,8 @@ private fun PlaybackSettings(preferences: Map<String, Boolean>, onToggle: (Strin
         PreferenceKeys.ENABLE_BACKGROUND_PLAY, preferences, onToggle)
     SettingsToggle(stringResource(R.string.settings_pip), stringResource(R.string.settings_pip_summary),
         PreferenceKeys.ENABLE_PIP, preferences, onToggle)
+    SettingsToggle(stringResource(R.string.settings_auto_fullscreen), stringResource(R.string.settings_auto_fullscreen_summary),
+        PreferenceKeys.AUTO_FULLSCREEN, preferences, onToggle)
     SettingsToggle(stringResource(R.string.settings_remember_position), stringResource(R.string.settings_remember_position_summary),
         PreferenceKeys.REMEMBER_LAST_POSITION, preferences, onToggle)
 }

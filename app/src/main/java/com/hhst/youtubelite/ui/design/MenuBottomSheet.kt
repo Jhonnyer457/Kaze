@@ -1,5 +1,6 @@
 package com.hhst.youtubelite.ui.design
 
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.Animatable
 import androidx.activity.compose.BackHandler
@@ -138,7 +139,7 @@ fun MenuBottomSheet(
     val watchHost = LocalContext.current.watchSheetHost()
     var containerBottom by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val localDensity = LocalDensity.current
-    BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { containerBottom = it.boundsInWindow().bottom },
+    BoxWithConstraints(Modifier.fillMaxSize().navigationBarsPadding().onGloballyPositioned { containerBottom = it.boundsInWindow().bottom },
         contentAlignment = Alignment.BottomCenter) {
         val playerBottom = watchHost?.sheetPlayerBottomPx ?: 0
         val watchHeight = if (playerBottom > 0 && containerBottom > playerBottom)

@@ -1,5 +1,6 @@
 package com.hhst.youtubelite.comments.presentation
 
+import androidx.compose.foundation.layout.navigationBarsPadding
 import com.hhst.youtubelite.ui.design.appPaneTitle
 import com.hhst.youtubelite.ui.design.labelResource
 import androidx.compose.foundation.Image
@@ -355,7 +356,7 @@ private fun CommentComposerSheet(
         Modifier.fillMaxSize().background(DesignTokens.MenuScrim).clickable { onCancel() }
             .appDescription(R.string.a11y_close_comment_editor),
     )
-    BoxWithConstraints(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.BottomCenter) {
+    BoxWithConstraints(Modifier.fillMaxSize().navigationBarsPadding().imePadding(), contentAlignment = Alignment.BottomCenter) {
         Column(
             Modifier.padding(bottom = editorBottom)
                 .width(MenuSheetLayout.sheetWidth(maxWidth.value, maxHeight.value).dp)
@@ -426,7 +427,7 @@ private fun DeleteCommentSheet(ownComment: Boolean, pending: Boolean, onCancel: 
         Modifier.fillMaxSize().background(DesignTokens.MenuScrim).clickable { onCancel() }
             .appDescription(R.string.a11y_close_delete_confirmation),
     )
-    BoxWithConstraints(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.BottomCenter) {
+    BoxWithConstraints(Modifier.fillMaxSize().navigationBarsPadding().imePadding(), contentAlignment = Alignment.BottomCenter) {
         Column(
             Modifier.padding(bottom = MenuSheetLayout.BottomInset.dp)
                 .width(MenuSheetLayout.sheetWidth(maxWidth.value, maxHeight.value).dp)
@@ -589,7 +590,7 @@ private fun ColumnScope.CommentsBody(state: CommentsUiState, listState: LazyList
     if (content is CommentsContent.Ready) {
         ThreadList(content, state.expanded, listState, (state.target as? com.hhst.youtubelite.comments.domain.CommentTarget.Video)?.id,
             state.pendingAction, state.actionPending, onAction)
-    } else BoxWithConstraints(Modifier.fillMaxSize()) {
+    } else BoxWithConstraints(Modifier.fillMaxSize().navigationBarsPadding()) {
         val bodyHeight = maxHeight
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight)) {
             if (content != CommentsContent.Disabled) Simplebox(onAction)

@@ -727,4 +727,6 @@
     <string name="signin_error_connection">Sin conexión. Verifique la red y vuelva a intentarlo.</string>
     <string name="signin_error_refused">YouTube rechazó el inicio de sesión. Intentar otra vez.</string>
     <string name="signin_error_failed">Error al iniciar sesión. Intentar otra vez.</string>
+    <string name="settings_auto_fullscreen">Girar a pantalla completa</string>
+    <string name="settings_auto_fullscreen_summary">Al poner el móvil en horizontal, el vídeo pasa a pantalla completa</string>
 </resources>

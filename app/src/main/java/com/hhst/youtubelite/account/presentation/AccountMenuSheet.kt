@@ -1,5 +1,6 @@
 package com.hhst.youtubelite.account.presentation
 
+import androidx.compose.foundation.layout.navigationBarsPadding
 import com.hhst.youtubelite.ui.design.appPaneTitle
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Image
@@ -81,7 +82,7 @@ fun AccountSwitchSheet(
 ) {
     Box(Modifier.fillMaxSize().background(DesignTokens.MenuScrim).clickable { onDismiss() }
         .appDescription(R.string.a11y_close_menu))
-    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+    BoxWithConstraints(Modifier.fillMaxSize().navigationBarsPadding(), contentAlignment = Alignment.BottomCenter) {
         Column(
             Modifier.padding(bottom = MenuSheetLayout.BottomInset.dp)
                 .width(MenuSheetLayout.sheetWidth(maxWidth.value, maxHeight.value).dp)

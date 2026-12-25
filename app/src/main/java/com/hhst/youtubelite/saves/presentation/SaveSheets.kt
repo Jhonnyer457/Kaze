@@ -1,5 +1,6 @@
 package com.hhst.youtubelite.saves.presentation
 
+import androidx.compose.foundation.layout.navigationBarsPadding
 import com.hhst.youtubelite.ui.design.appPaneTitle
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
@@ -161,7 +162,7 @@ fun NewPlaylistSheet(
         Modifier.fillMaxSize().background(DesignTokens.MenuScrim).clickable(enabled = !pending) { onDismiss() }
             .appDescription(R.string.a11y_close_new_playlist),
     )
-    BoxWithConstraints(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.BottomCenter) {
+    BoxWithConstraints(Modifier.fillMaxSize().navigationBarsPadding().imePadding(), contentAlignment = Alignment.BottomCenter) {
         Column(
             Modifier.padding(bottom = MenuSheetLayout.BottomInset.dp)
                 .width(MenuSheetLayout.sheetWidth(maxWidth.value, maxHeight.value).dp)
