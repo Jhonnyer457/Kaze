@@ -1,0 +1,23 @@
+name: Aplicar cambios
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  aplicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descomprimir cambios.zip
+        run: |
+          test -f cambios.zip
+          unzip -o cambios.zip
+          rm cambios.zip
+          git config user.name "Jhonnyer457"
+          git config user.email "Jhonnyer457@users.noreply.github.com"
+          git add -A
+          git commit -m "Aplicar cambios"
+          git push
