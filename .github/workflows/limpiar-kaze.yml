@@ -1,0 +1,120 @@
+name: Limpiar Litube
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  limpiar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cambiar nombres y enlaces
+        run: |
+          cat > "$RUNNER_TEMP/limpiar.py" <<'PY'
+          import re, shutil, pathlib
+          R = pathlib.Path('.')
+
+          def sub(path, old, new, required=True):
+              p = R / path
+              t = p.read_text(encoding='utf-8')
+              if old not in t:
+                  if required:
+                      raise SystemExit(f'No encontrado en {path}: {old}')
+                  return
+              p.write_text(t.replace(old, new), encoding='utf-8')
+
+          gradle = 'app/build.gradle.kts'
+          sub(gradle, 'applicationId = "com.hhst.litube"', 'applicationId = "com.kaze.youtube.app"')
+          sub(gradle, 'versionCode = 400', 'versionCode = 100')
+          sub(gradle, 'versionName = "4.0.0"', 'versionName = "1.0.0"')
+          sub(gradle, '    buildTypes {\n        release {\n', '''    signingConfigs {
+                  create("kaze") {
+                      System.getenv("KEYSTORE_FILE")?.let {
+                          storeFile = file(it)
+                          storePassword = System.getenv("KEYSTORE_PASSWORD")
+                          keyAlias = System.getenv("KEY_ALIAS")
+                          keyPassword = System.getenv("KEY_PASSWORD")
+                      }
+                  }
+              }
+
+              buildTypes {
+                  release {
+                      if (System.getenv("KEYSTORE_FILE") != null) signingConfig = signingConfigs.getByName("kaze")
+          ''')
+          sub('gradle/libs.versions.toml', 'com.github.HydeYYHH:MediaServiceCore', 'com.github.Jhonnyer457:MediaServiceCore')
+          sub('gradle/libs.versions.toml', 'msc = "v1.0.0"', 'msc = "v1.0.0-kaze"')
+          sub('settings.gradle.kts', 'rootProject.name = "litube"', 'rootProject.name = "kaze"')
+
+          for p in (R / 'app/src/main/res').glob('values*/strings.xml'):
+              t = p.read_text(encoding='utf-8')
+              p.write_text(t.replace('LiTube', 'Kaze').replace('Litube', 'Kaze'), encoding='utf-8')
+          sub('app/src/main/res/xml/download_file_paths.xml', 'Download/Litube/', 'Download/Kaze/')
+
+          for p in (R / 'app/src/main/java').rglob('*.kt'):
+              t = p.read_text(encoding='utf-8')
+              n = t.replace('HydeYYHH/Litube', 'Jhonnyer457/Kaze')
+              # Solo textos entre comillas; los paquetes internos no cambian
+              n = re.sub(r'"(?:\\.|[^"\\\n])*"', lambda m: m.group(0)
+                         .replace('LiTube', 'Kaze').replace('Litube', 'Kaze').replace('litube', 'kaze'), n)
+              if n != t:
+                  p.write_text(n, encoding='utf-8')
+
+          about = 'app/src/main/java/com/hhst/youtubelite/ui/about/AboutScreen.kt'
+          sub(about, '                HorizontalDivider(', '''                Text("Kaze, por Jhonnyer457. Basado en Litube de HydeYYHH. Licencia GPL-3.0.",
+                              style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(16.dp))
+                          HorizontalDivider(''')
+
+          for d in ['fastlane', '.github/assets']:
+              shutil.rmtree(R / d, ignore_errors=True)
+          (R / 'CONTRIBUTING.md').unlink(missing_ok=True)
+
+          (R / 'NOTICE').write_text('''Kaze
+
+          Copyright (c) HydeYYHH
+            Proyecto original: Litube, https://github.com/HydeYYHH/Litube
+
+          Copyright (c) 2026 Jhonnyer457
+            Version modificada desde diciembre de 2026: https://github.com/Jhonnyer457/Kaze
+
+          Distribuido bajo la licencia GNU GPL v3.0 (ver LICENSE).
+          Las licencias de terceros estan en app/src/main/assets.
+          ''', encoding='utf-8')
+
+          (R / 'README.md').write_text('''# Kaze
+
+          Cliente no oficial y de código abierto de YouTube para Android, mantenido por [Jhonnyer457](https://github.com/Jhonnyer457).
+
+          No está afiliado a YouTube ni a los autores originales.
+
+          ## Descargas
+
+          [Releases](https://github.com/Jhonnyer457/Kaze/releases)
+
+          ## Errores
+
+          Repórtalos en [este repositorio](https://github.com/Jhonnyer457/Kaze/issues), no en el proyecto original.
+
+          ## Créditos
+
+          Kaze es una versión modificada (desde diciembre de 2026) de [Litube](https://github.com/HydeYYHH/Litube), de HydeYYHH.
+          Usa [MediaServiceCore](https://github.com/Jhonnyer457/MediaServiceCore), basado en el trabajo de HydeYYHH y yuliskov.
+          El proyecto original agradece además a SmartTube y NewTube.
+
+          ## Licencia
+
+          [GPL-3.0](LICENSE). Ver [NOTICE](NOTICE).
+          ''', encoding='utf-8')
+          print('Listo')
+          PY
+          python3 "$RUNNER_TEMP/limpiar.py"
+      - name: Guardar cambios
+        run: |
+          git config user.name "Jhonnyer457"
+          git config user.email "Jhonnyer457@users.noreply.github.com"
+          git add -A
+          git commit -m "Convertir en Kaze"
+          git push
