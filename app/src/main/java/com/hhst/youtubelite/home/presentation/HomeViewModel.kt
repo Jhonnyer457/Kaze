@@ -691,7 +691,19 @@ class HomeViewModel(
                 previousWrite?.join()
                 currentCoroutineContext().ensureActive()
                 if (requestGeneration != generation) return@launch
-                val page = repository.loadHome(filter, next)
+                var page = repository.loadHome(filter, next)
+                // Pull to refresh: add a second page and show videos not already on screen first.
+                val moreKey = page.nextKey
+                if (userInitiated && !append && feed != null && moreKey != null) {
+                    val more = try { repository.loadHome(filter, moreKey) }
+                        catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                        catch (_: Exception) { null }
+                    if (more != null && !more.partialFailure) {
+                        val seen = feed.page.items.map { it.id }.toSet()
+                        page = page.copy(items = mergeFeed(page.items, more.items).sortedBy { it.id in seen },
+                            nextKey = more.nextKey)
+                    }
+                }
                 currentCoroutineContext().ensureActive()
                 if (requestGeneration != generation) return@launch
                 liveResultReceived = true

@@ -33,7 +33,8 @@ class MediaWatchRepository(private val client: MediaClient,
         // TV music metadata omits publication dates, and its player response may be
         // partial. Supplement display fields from public WEB metadata, retaining the
         // signed-in tracking identity used by playback/reporting.
-        val details = if (page.third && (page.first.published.isNullOrBlank() && initialDetails?.published.isNullOrBlank() ||
+        val noDescription = page.first.description.isNullOrBlank() && initialDetails?.description.isNullOrBlank()
+        val details = if (noDescription || page.third && (page.first.published.isNullOrBlank() && initialDetails?.published.isNullOrBlank() ||
             page.first.author.isNullOrBlank() && initialDetails?.author.isNullOrBlank())) {
             val supplement = try { client.read { context, http ->
                 if (context.generation != page.second) throw kotlinx.coroutines.CancellationException("Session changed")
@@ -43,7 +44,7 @@ class MediaWatchRepository(private val client: MediaClient,
             initialDetails?.copy(title = initialDetails.title ?: supplement?.title,
                 author = initialDetails.author ?: supplement?.author,
                 channelId = initialDetails.channelId ?: supplement?.channelId,
-                description = initialDetails.description ?: supplement?.description,
+                description = initialDetails.description?.takeIf { it.isNotBlank() } ?: supplement?.description,
                 published = initialDetails.published ?: supplement?.published)
                 ?: supplement?.copy(tracking = null)
         } else initialDetails
