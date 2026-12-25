@@ -729,4 +729,9 @@
     <string name="signin_error_failed">Error al iniciar sesión. Intentar otra vez.</string>
     <string name="settings_auto_fullscreen">Girar a pantalla completa</string>
     <string name="settings_auto_fullscreen_summary">Al poner el móvil en horizontal, el vídeo pasa a pantalla completa</string>
+    <string name="chip_music">Música</string>
+    <string name="chip_gaming">Videojuegos</string>
+    <string name="chip_live">En directo</string>
+    <string name="chip_news">Noticias</string>
+    <string name="chip_sports">Deportes</string>
 </resources>

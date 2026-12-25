@@ -119,9 +119,7 @@ class HomeActivity : com.hhst.youtubelite.ui.ContentActivity() {
                     } else {
                         // Browsing time pays for the tap: capture the session and warm the head
                         // bytes playback reads so the first frame does not wait on the network.
-                        { id ->
-                            prewarmVideo(id)
-                        }
+                        homeWarmer()
                     }) as T
             }
         })[HomeViewModel::class.java]
@@ -272,5 +270,18 @@ class HomeActivity : com.hhst.youtubelite.ui.ContentActivity() {
         const val EXTRA_SCENARIO = "home_scenario"
         const val EXTRA_SIGNED_IN = "signed_in_preview"
         const val EXTRA_DEFER_HOME = "defer_home_until_visible"
+    }
+}
+
+/** Top level on purpose: the ViewModel keeps this lambda, so it must not capture the Activity. */
+private fun homeWarmer(): (String) -> Unit {
+    var last: Pair<Long, String>? = null
+    return warm@{ id ->
+        val candidate = com.hhst.youtubelite.data.media.MediaSession.snapshot().generation to id
+        if (last == candidate) return@warm
+        last = candidate
+        val koin = org.koin.java.KoinJavaComponent.getKoin()
+        koin.get<com.hhst.youtubelite.extractor.Extractor>().warm(id)
+        koin.get<com.hhst.youtubelite.shorts.data.ShortsMediaPreloader>().preload(id)
     }
 }

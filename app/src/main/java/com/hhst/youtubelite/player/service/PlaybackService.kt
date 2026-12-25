@@ -426,7 +426,8 @@ class PlaybackService : Service() {
         // down (official-app behavior).
         if (session != null) {
             val p = routingPlayer ?: player
-            if (p?.isPlaying == true) return
+            // Closing the app from recents always stops playback and removes the notification.
+            p?.pause()
             hide()
             return
         }

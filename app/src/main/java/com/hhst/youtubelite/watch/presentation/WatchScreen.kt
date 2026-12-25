@@ -440,7 +440,9 @@ private fun WatchMetadata(video: WatchVideo, state: WatchUiState, onAction: (Wat
             Column(
                 Modifier.padding(start = 13.dp, end = 13.dp, top = 12.dp, bottom = 5.dp),
             ) {
-                WatchTitle(rememberDeArrowTitle(video.id, video.title))
+                Box(Modifier.clickable(role = Role.Button) { onAction(WatchAction.ToggleDescription) }) {
+                    WatchTitle(rememberDeArrowTitle(video.id, video.title))
+                }
                 Spacer(Modifier.height(6.dp))
                 WatchMetaRow(video, state, onAction)
                 androidx.compose.animation.AnimatedVisibility(state.descriptionExpanded,
