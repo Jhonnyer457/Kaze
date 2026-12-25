@@ -30,5 +30,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "litube"
+rootProject.name = "kaze"
 include(":app")

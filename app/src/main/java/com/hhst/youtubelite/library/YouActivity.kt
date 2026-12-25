@@ -254,7 +254,7 @@ class YouActivity : com.hhst.youtubelite.ui.ContentActivity() {
                 val items = if (fixtures) {
                     val current = (state.content as? LibraryContent.Ready)?.page?.account
                     listOfNotNull(current?.let { com.hhst.youtubelite.account.domain.AccountItem(it.channelId, it.name, it.handle, it.avatar, selected = true) }) +
-                        com.hhst.youtubelite.account.domain.AccountItem("litube-maker", "Litube Maker", "@litube-maker", "", selected = false)
+                        com.hhst.youtubelite.account.domain.AccountItem("kaze-maker", "Kaze Maker", "@kaze-maker", "", selected = false)
                 } else {
                     val selectedId = if (deviceSelected) null else com.hhst.youtubelite.data.media.MediaSession.snapshot().accountId
                     com.hhst.youtubelite.data.media.MediaSession.accounts().filterNot { it.disabled }.map {

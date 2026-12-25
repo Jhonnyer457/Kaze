@@ -29,11 +29,11 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.hhst.litube"
+        applicationId = "com.kaze.youtube.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 400
-        versionName = "4.0.0"
+        versionCode = 100
+        versionName = "1.0.0"
         buildConfigField("String", "DIAGNOSTIC_BUILD_ID", "\"$diagnosticBuildId\"")
         buildConfigField("String", "DIAGNOSTIC_DEPENDENCIES", "\"Media3=${libs.versions.media3.get()};OkHttp=${libs.versions.okhttp.get()};kotlinx-serialization=${libs.versions.kotlinxSerialization.get()};UPnPCast=${libs.versions.upnpcast.get()};MSC=${libs.versions.msc.get()}\"")
         testInstrumentationRunner = "com.hhst.youtubelite.ContentTestRunner"
@@ -49,8 +49,20 @@ android {
         )
     }
 
+    signingConfigs {
+        create("kaze") {
+            System.getenv("KEYSTORE_FILE")?.let {
+                storeFile = file(it)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (System.getenv("KEYSTORE_FILE") != null) signingConfig = signingConfigs.getByName("kaze")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

@@ -27,7 +27,7 @@ data class SettingsBackupData(
 )
 
 object SettingsBackup {
-    const val SCHEMA = "litube-settings"
+    const val SCHEMA = "kaze-settings"
     /** Backups from newer app versions are refused instead of half-applied. */
     const val VERSION = 1
     // Write defaults so exports contain the complete settings schema.

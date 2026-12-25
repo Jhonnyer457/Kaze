@@ -64,6 +64,8 @@ fun AboutScreen(label: String, version: String, onClose: () -> Unit, busy: Boole
                 AboutRow(stringResource(R.string.about_source), onClick = onSource)
                 AboutRow(stringResource(R.string.about_check_update), !busy, onUpdate)
                 AboutRow(stringResource(R.string.about_releases), onClick = onRelease)
+                Text("Kaze, por Jhonnyer457. Basado en Litube de HydeYYHH. Licencia GPL-3.0.",
+                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(16.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
                 AboutRow(stringResource(R.string.about_clear_cache), !busy, onClear)
                 AboutRow(stringResource(R.string.about_export_logs), !busy, onExport)
