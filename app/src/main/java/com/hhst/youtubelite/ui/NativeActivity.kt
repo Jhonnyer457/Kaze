@@ -166,7 +166,9 @@ abstract class NativeActivity : ComponentActivity() {
             isAppearanceLightNavigationBars = !dark
         }
         window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = if (dark) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+        // The page background shows behind the navigation buttons.
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
     }
 
     private fun darkAppearance(): Boolean = com.hhst.youtubelite.ui.theme.AppAppearance.dark ?:

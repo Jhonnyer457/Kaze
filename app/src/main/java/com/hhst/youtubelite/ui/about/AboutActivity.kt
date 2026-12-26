@@ -24,7 +24,7 @@ import com.hhst.youtubelite.diagnostics.DiagnosticOutcome
 import com.hhst.youtubelite.diagnostics.Documents
 import com.hhst.youtubelite.extractor.Extractor
 import com.hhst.youtubelite.extractor.MemCache
-import com.hhst.youtubelite.ui.theme.AppTheme
+import com.hhst.youtubelite.ui.design.AppTheme
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +36,15 @@ import org.koin.java.KoinJavaComponent.get
 
 class AboutActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState); enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        val dark = com.hhst.youtubelite.ui.theme.AppAppearance.dark
+            ?: (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES)
+        val clear = android.graphics.Color.TRANSPARENT
+        val bars = if (dark) androidx.activity.SystemBarStyle.dark(clear)
+            else androidx.activity.SystemBarStyle.light(clear, clear)
+        enableEdgeToEdge(bars, bars)
+        if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         setContent { AppTheme {
             val scope = rememberCoroutineScope()
             var status by rememberSaveable { mutableStateOf("") }

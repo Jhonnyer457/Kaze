@@ -9,7 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import com.hhst.youtubelite.core.PipAutoEnter
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
-import com.hhst.youtubelite.ui.theme.AppTheme
+import com.hhst.youtubelite.ui.design.AppTheme
 import com.hhst.youtubelite.ui.theme.NeutralControls
 import org.koin.androidx.compose.koinViewModel
 

@@ -1,5 +1,6 @@
 package com.hhst.youtubelite.home
 
+import com.hhst.youtubelite.ui.theme.glassBackground
 import com.hhst.youtubelite.ui.observeAccountChanges
 
 import com.hhst.youtubelite.navigation.openContentLink
@@ -163,7 +164,7 @@ class HomeActivity : com.hhst.youtubelite.ui.ContentActivity() {
                 if (state.overlay != HomeOverlay.None) homeViewModel.onAction(HomeAction.CloseOverlay)
                 else moveTaskToBack(true)
             }
-            HomeScreen(state, homeViewModel::onAction, Modifier.fillMaxSize().background(com.hhst.youtubelite.ui.design.DesignTokens.Background)
+            HomeScreen(state, homeViewModel::onAction, Modifier.fillMaxSize().glassBackground()
                 .windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),
                 searchRows = com.hhst.youtubelite.ui.components.rememberSearchRows(
                     if (fixtures || state.overlay != com.hhst.youtubelite.home.domain.HomeOverlay.Search) null else sources.suggestions,
