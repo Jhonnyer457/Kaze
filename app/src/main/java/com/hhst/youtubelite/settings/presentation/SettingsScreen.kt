@@ -1,5 +1,10 @@
 package com.hhst.youtubelite.settings.presentation
 
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
 import com.hhst.youtubelite.ui.theme.glassBackground
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -69,11 +74,17 @@ fun SettingsScreen(
         Box(Modifier.fillMaxWidth().weight(1f)) {
             Column(Modifier.align(Alignment.TopCenter).widthIn(max = 720.dp).fillMaxWidth().fillMaxHeight()
                 .verticalScroll(rememberScrollState()).testTag("settings-page-${page.argument}")) {
-                when (page) {
-                    SettingsPage.Home -> SettingsHome(onNavigate, onAbout, onAdvanced)
-                    SettingsPage.General -> GeneralSettings(preferences, onToggle, onSelectTheme, onSelectLanguage)
-                    SettingsPage.Playback -> PlaybackSettings(preferences, onToggle)
-                    SettingsPage.Notifications -> NotificationSettings(notificationsEnabled, onOpenNotificationSettings)
+                androidx.compose.animation.AnimatedContent(page, label = "settings-page", transitionSpec = {
+                    (fadeIn(tween(260)) + slideInHorizontally(tween(260)) { it / 8 }) togetherWith fadeOut(tween(120))
+                }) { target ->
+                    Column(Modifier.fillMaxWidth()) {
+                        when (target) {
+                            SettingsPage.Home -> SettingsHome(onNavigate, onAbout, onAdvanced)
+                            SettingsPage.General -> SettingsCard { GeneralSettings(preferences, onToggle, onSelectTheme, onSelectLanguage) }
+                            SettingsPage.Playback -> SettingsCard { PlaybackSettings(preferences, onToggle) }
+                            SettingsPage.Notifications -> SettingsCard { NotificationSettings(notificationsEnabled, onOpenNotificationSettings) }
+                        }
+                    }
                 }
                 Spacer(Modifier.height(24.dp))
             }
@@ -100,21 +111,21 @@ private fun SettingsTopBar(title: String, onBack: () -> Unit) {
 
 @Composable
 private fun SettingsHome(onNavigate: (SettingsPage) -> Unit, onAbout: () -> Unit, onAdvanced: (() -> Unit)?) {
-    SettingsGroup(stringResource(R.string.settings_group_preferences))
-    SettingsRow(stringResource(R.string.settings_general), stringResource(R.string.settings_general_summary), tag = "settings-row-general") {
-        onNavigate(SettingsPage.General)
+    SettingsHeader(stringResource(R.string.settings_header_app))
+    SettingsCard {
+        SettingsCategory(AppIcon.Globe, stringResource(R.string.settings_general), stringResource(R.string.settings_general_summary), "settings-row-general", { onNavigate(SettingsPage.General) })
     }
-    SettingsRow(stringResource(R.string.settings_playback), stringResource(R.string.settings_playback_summary), tag = "settings-row-playback") {
-        onNavigate(SettingsPage.Playback)
+    SettingsHeader(stringResource(R.string.settings_header_content))
+    SettingsCard {
+        SettingsCategory(AppIcon.Play, stringResource(R.string.settings_playback), stringResource(R.string.settings_playback_summary), "settings-row-playback", { onNavigate(SettingsPage.Playback) })
+        SettingsCategory(AppIcon.Bell, stringResource(R.string.settings_notifications), stringResource(R.string.settings_notifications_summary), "settings-row-notifications", { onNavigate(SettingsPage.Notifications) })
     }
-    SettingsRow(stringResource(R.string.settings_notifications), stringResource(R.string.settings_notifications_summary), tag = "settings-row-notifications") {
-        onNavigate(SettingsPage.Notifications)
+    SettingsHeader(stringResource(R.string.settings_group_about))
+    SettingsCard {
+        if (onAdvanced != null)
+        SettingsCategory(AppIcon.Filter, stringResource(R.string.settings_advanced), stringResource(R.string.settings_advanced_summary), "settings-row-advanced", onAdvanced)
+        SettingsCategory(AppIcon.Info, stringResource(R.string.settings_about_title), stringResource(R.string.settings_about_summary), "settings-row-about", onAbout)
     }
-    if (onAdvanced != null) SettingsRow(stringResource(R.string.settings_advanced),
-        stringResource(R.string.settings_advanced_summary), tag = "settings-row-advanced", onClick = onAdvanced)
-    SettingsGroup(stringResource(R.string.settings_group_about))
-    SettingsRow(stringResource(R.string.settings_about_title), stringResource(R.string.settings_about_summary),
-        tag = "settings-row-about", onClick = onAbout)
 }
 
 @Composable

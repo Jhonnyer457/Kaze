@@ -736,4 +736,6 @@
     <string name="chip_sports">Deportes</string>
     <string name="settings_colors">Colores</string>
     <string name="settings_glass">Efecto cristal</string>
+    <string name="settings_header_app">Aplicación</string>
+    <string name="settings_header_content">Contenido</string>
 </resources>
