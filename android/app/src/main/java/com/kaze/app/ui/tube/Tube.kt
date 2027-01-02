@@ -29,7 +29,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-private val chips = listOf("All", "Music", "Gaming", "News", "Sports", "Technology", "Science", "Comedy", "Cooking", "Travel", "Podcasts", "Movies")
+private val chips = listOf("Todo", "Música", "Videojuegos", "Noticias", "Deportes", "Technology", "Ciencia", "Comedia", "Cocina", "Travel", "Podcasts", "Películas")
 /** What a guest's home is mixed from; a few are drawn each time. */
 private val topics = listOf("music", "gaming", "news", "sports", "technology", "science", "comedy", "cooking", "travel")
 
@@ -51,9 +51,9 @@ fun ChipRow(names: List<String>, on: Int, onPick: (Int) -> Unit) {
 
 @Composable
 private fun HomeFeed(chip: String, pad: PaddingValues) {
-    val feed = rememberFeed("home $chip", fix = { v, _ -> v.takeIf { chip == "All" || it.plays } }) { give ->
+    val feed = rememberFeed("home $chip", fix = { v, _ -> v.takeIf { chip == "Todo" || it.plays } }) { give ->
         when {
-            chip != "All" -> give(YouTube.videos(chip.lowercase(), YouTube.THIS_WEEK), null)
+            chip != "Todo" -> give(YouTube.videos(chip.lowercase(), YouTube.THIS_WEEK), null)
             Account.signedIn -> {
                 val page = YouTube.page("FEwhat_to_watch").second
                 // YouTube has no picks for an account that keeps no history.
@@ -115,7 +115,7 @@ fun Subscriptions(pad: PaddingValues) {
     }
     val follows by Keep.follows.collectAsState()
     if (follows.isEmpty()) {
-        Notice("No subscriptions yet", "Open a channel and press Subscribe to keep it on this phone, or sign in to see the channels you follow on YouTube.", "Sign in", Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pad)) { Nav.go(Spot.SignIn) }
+        Notice("No subscriptions yet", "Open a channel and press Subscribe to keep it on this phone, or sign in to see the channels you follow on YouTube.", "Iniciar sesión", Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pad)) { Nav.go(Spot.SignIn) }
         return
     }
     val asked = follows.take(8)

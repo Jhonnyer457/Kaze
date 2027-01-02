@@ -147,8 +147,7 @@ internal fun DrawScope.drawMark(m: MarkShape, left: Float, top: Float, wet: Floa
     m.bleed(wet, time)
     drawPath(m.runs, face, alpha)
     drawPath(m.face, face, alpha)
-    if (wet > 0f) drawPath(m.hem, Gore, alpha)
-    drawPath(m.sign, sign, alpha)
+        drawPath(m.sign, sign, alpha)
 }
 
 /**
@@ -156,18 +155,18 @@ internal fun DrawScope.drawMark(m: MarkShape, left: Float, top: Float, wet: Floa
  * upwards; [flare] widens the root where it leaves a sheet. Always clockwise, so runs and sheets in one path join instead of cutting holes.
  */
 internal fun hang(p: Path, x: Float, from: Float, to: Float, half: Float, flare: Float = 1f) {
-    val way = sign(to - from)
-    if (way == 0f || half <= 0f) return
-    val s = way * half
-    val neck = s * 0.58f
-    val bead = s * 0.84f
-    val turn = to - bead
-    val bend = (to - from) * 0.35f
-    p.moveTo(x - s * flare, from)
-    p.lineTo(x + s * flare, from)
-    p.cubicTo(x + neck, from + bend, x + neck, turn - bend, x + bead, turn)
-    p.cubicTo(x + bead, turn + bead * 1.333f, x - bead, turn + bead * 1.333f, x - bead, turn)
-    p.cubicTo(x - neck, turn - bend, x - neck, from + bend, x - s * flare, from)
+    if (to != from && half > 0f) leaf(p, x, to, half * 2.2f, x * 0.07f + to * 0.03f)
+}
+
+/** Hoja de arce de radio [r] girada [turn] radianes. */
+internal fun leaf(p: Path, x: Float, y: Float, r: Float, turn: Float) {
+    val rim = floatArrayOf(1f, .45f, .8f, .4f, .9f, .35f, .55f, .2f, .55f, .35f, .9f, .4f, .8f, .45f)
+    for (k in rim.indices) {
+        val a = turn + k * 0.4488f
+        val px = x + sin(a) * r * rim[k]
+        val py = y - kotlin.math.cos(a) * r * rim[k]
+        if (k == 0) p.moveTo(px, py) else p.lineTo(px, py)
+    }
     p.close()
 }
 

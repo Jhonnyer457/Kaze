@@ -53,31 +53,31 @@ fun SettingsScreen(pad: PaddingValues) {
     val canShrink = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Tap(Icons.AutoMirrored.Rounded.ArrowBack, "Back") { Nav.back() }
-            Text("Settings", Modifier.padding(start = 8.dp).semantics { heading() }, style = Type.Title)
+            Tap(Icons.AutoMirrored.Rounded.ArrowBack, "Atrás") { Nav.back() }
+            Text("Ajustes", Modifier.padding(start = 8.dp).semantics { heading() }, style = Type.Title)
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
-            item("account", "section") { Section("Account"); AccountRows { asking = Asking.SignOut } }
+            item("account", "section") { Section("Cuenta"); AccountRows { asking = Asking.SignOut } }
             item("playback", "section") {
-                Section("Playback")
+                Section("Reproducción")
                 if (canShrink) {
                     SwitchRow("Picture-in-picture", "Shrink the video into a small window when you leave the app", Settings.pip)
                     PipRefused()
                 }
                 SwitchRow("Play videos in the background", "Keep the sound going when you leave the app or turn the screen off", Settings.videoInBackground)
-                SwitchRow("Autoplay", "Go on with another video when one ends", Settings.autoplay)
+                SwitchRow("Reproducción automática", "Go on with another video when one ends", Settings.autoplay)
                 val tallest by Settings.tallest.flow.collectAsState()
                 PlainRow("Video quality", "Up to ${tallest}p") { asking = Asking.Quality }
             }
             item("look", "section") {
-                Section("Look")
-                SwitchRow("Blood effects", "Blood when you switch between video and music", Settings.bloodEffects)
+                Section("Apariencia")
+                SwitchRow("Efecto de hojas", "Hojas al cambiar entre video y música", Settings.bloodEffects)
                 SwitchRow("Sand waves", "Grains around the disc that move with the music", Settings.waves)
                 SwitchRow("Open on Music", "Start the app on the music side", Settings.startOnMusic)
             }
-            item("privacy", "section") { Section("Privacy"); HistoryRow { asking = Asking.ClearHistory }; PictureCacheRow() }
+            item("privacy", "section") { Section("Privacidad"); HistoryRow { asking = Asking.ClearHistory }; PictureCacheRow() }
             item("about", "section") {
-                Section("About")
+                Section("Acerca de")
                 PlainRow("Version", BuildConfig.VERSION_NAME)
                 UpdateRow()
                 PlainRow("Unofficial app", "Kaze is not made by, affiliated with or endorsed by YouTube or Google")
@@ -88,8 +88,8 @@ fun SettingsScreen(pad: PaddingValues) {
     }
     val close = { asking = null }
     when (asking) {
-        Asking.SignOut -> Confirm("Sign out?", "Your subscriptions, playlists and likes stay in your Google account.", "Sign out", close) { Account.signOut() }
-        Asking.ClearHistory -> Confirm("Clear history on this phone?", "This cannot be undone. History in your Google account is not changed.", "Clear", close) { Keep.clearHistory() }
+        Asking.SignOut -> Confirm("Sign out?", "Your subscriptions, playlists and likes stay in your Google account.", "Cerrar sesión", close) { Account.signOut() }
+        Asking.ClearHistory -> Confirm("Clear history on this phone?", "This cannot be undone. History in your Google account is not changed.", "Borrar", close) { Keep.clearHistory() }
         Asking.Quality -> QualitySheet(close)
         Asking.Licences -> LicencesSheet(close)
         null -> {}
@@ -102,7 +102,7 @@ fun SettingsScreen(pad: PaddingValues) {
 private fun AccountRows(onSignOut: () -> Unit) {
     val who by Account.who.collectAsState()
     when (val w = who) {
-        Who.Guest -> PlainRow("Sign in with Google", "See your subscriptions, playlists and likes") { Nav.go(Spot.SignIn) }
+        Who.Guest -> PlainRow("Iniciar sesión con Google", "See your subscriptions, playlists and likes") { Nav.go(Spot.SignIn) }
         is Who.Member -> {
             Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = 10.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
                 Face(w.profile.photo, w.profile.name, 44.dp)
@@ -111,7 +111,7 @@ private fun AccountRows(onSignOut: () -> Unit) {
                     if (w.profile.handle.isNotEmpty()) Text(w.profile.handle, style = Type.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            PlainRow("Sign out", onPress = onSignOut)
+            PlainRow("Cerrar sesión", onPress = onSignOut)
         }
     }
 }
@@ -277,5 +277,5 @@ private fun Confirm(title: String, note: String, action: String, onClose: () -> 
     onDismissRequest = onClose, containerColor = Ink.Raised,
     title = { Text(title, style = Type.Title) }, text = { Text(note, style = Type.Body, color = Ink.Dim) },
     confirmButton = { TextButton({ onYes(); onClose() }) { Text(action, style = Type.Label, color = Ink.Bright) } },
-    dismissButton = { TextButton(onClose) { Text("Cancel", style = Type.Label) } },
+    dismissButton = { TextButton(onClose) { Text("Cancelar", style = Type.Label) } },
 )

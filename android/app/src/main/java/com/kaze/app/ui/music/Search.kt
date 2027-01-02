@@ -78,9 +78,9 @@ fun MusicSearch() {
     val shown = remember(recent, typed) { recentFor(typed, recent) }
     Column(Modifier.fillMaxSize().background(Ink.Back).safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Tap(Icons.AutoMirrored.Rounded.ArrowBack, "Back") { keys?.hide(); Nav.back() }
+            Tap(Icons.AutoMirrored.Rounded.ArrowBack, "Atrás") { keys?.hide(); Nav.back() }
             Field(text, ::type, Modifier.weight(1f).focusRequester(focus)) { search(text.text) }
-            if (text.text.isEmpty()) Spacer(Modifier.width(12.dp)) else Tap(Icons.Rounded.Close, "Clear") { type(TextFieldValue()); focus.requestFocus(); keys?.show() }
+            if (text.text.isEmpty()) Spacer(Modifier.width(12.dp)) else Tap(Icons.Rounded.Close, "Borrar") { type(TextFieldValue()); focus.requestFocus(); keys?.show() }
         }
         LazyColumn(Modifier.fillMaxSize()) {
             items(shown, { it }, { "recent" }) { Recent(it, { search(it) }) { recent = Searches.remove(context, it) } }
@@ -92,11 +92,11 @@ fun MusicSearch() {
 @Composable
 private fun Field(text: TextFieldValue, onText: (TextFieldValue) -> Unit, modifier: Modifier, onSearch: () -> Unit) {
     BasicTextField(
-        text, onText, modifier.semantics { contentDescription = "Search songs, albums, artists" }, textStyle = Type.Head, singleLine = true, cursorBrush = SolidColor(Ink.Bright),
+        text, onText, modifier.semantics { contentDescription = "Buscar canciones, álbumes, artistas" }, textStyle = Type.Head, singleLine = true, cursorBrush = SolidColor(Ink.Bright),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { onSearch() }),
     ) { field ->
         Box(Modifier.heightIn(min = 48.dp).background(Ink.Chip, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp), Alignment.CenterStart) {
-            if (text.text.isEmpty()) Text("Search songs, albums, artists", style = Type.Body, color = Ink.Faint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (text.text.isEmpty()) Text("Buscar canciones, álbumes, artistas", style = Type.Body, color = Ink.Faint, maxLines = 1, overflow = TextOverflow.Ellipsis)
             field()
         }
     }

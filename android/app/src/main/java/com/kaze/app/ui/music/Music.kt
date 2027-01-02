@@ -23,7 +23,7 @@ fun MusicHome(pad: PaddingValues) {
     val state = rememberLazyListState()
     val menu = songMenu()
     val heard by Keep.heard.collectAsState()
-    val again = remember(heard) { Shelf("Listen again", "", Shape.Cards, heard.take(20).map { Pick.Song(it) }) }
+    val again = remember(heard) { Shelf("Volver a escuchar", "", Shape.Cards, heard.take(20).map { Pick.Song(it) }) }
     OnTabAgain { state.animateScrollToItem(0) }
     ShelfList(shown, state, pad, menu) {
         item("moods", "moods") { Moods(home.moods, mood) { mood = if (mood == it) "" else it } }

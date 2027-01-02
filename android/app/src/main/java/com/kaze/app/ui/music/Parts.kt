@@ -52,14 +52,14 @@ internal fun Modifier.pressOrHold(says: String? = null, onHold: (() -> Unit)?, o
     val touch = remember { MutableInteractionSource() }
     val down by touch.collectIsPressedAsState()
     val at by animateFloatAsState(if (down) 0.97f else 1f, label = "press")
-    return scale(at).combinedClickable(touch, null, onClickLabel = says, role = Role.Button, onLongClickLabel = if (onHold == null) null else "More", onLongClick = onHold, onClick = onPress)
+    return scale(at).combinedClickable(touch, null, onClickLabel = says, role = Role.Button, onLongClickLabel = if (onHold == null) null else "Más", onLongClick = onHold, onClick = onPress)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun SongRow(track: Track, menu: (Track) -> Unit, modifier: Modifier = Modifier, current: Boolean = false, onPress: () -> Unit) {
     Row(
-        modifier.fillMaxWidth().heightIn(min = 56.dp).combinedClickable(role = Role.Button, onLongClickLabel = "More", onLongClick = { menu(track) }, onClick = onPress).padding(start = 16.dp),
+        modifier.fillMaxWidth().heightIn(min = 56.dp).combinedClickable(role = Role.Button, onLongClickLabel = "Más", onLongClick = { menu(track) }, onClick = onPress).padding(start = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(48.dp), Alignment.Center) {
@@ -120,7 +120,7 @@ internal fun ShelfHead(title: String, note: String = "", action: @Composable () 
 @Composable
 internal fun BackRow(title: String, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 4.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Tap(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onPress = onBack)
+        Tap(Icons.AutoMirrored.Rounded.ArrowBack, "Atrás", onPress = onBack)
         Text(title, Modifier.padding(start = 4.dp).semantics { heading() }, style = Type.Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

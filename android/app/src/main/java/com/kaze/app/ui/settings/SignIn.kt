@@ -91,7 +91,7 @@ private fun Heading(visit: Visit) {
     Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
         Tap(Icons.Rounded.Close, "Close sign-in") { leave() }
         Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-            Text("Sign in with Google", Modifier.semantics { heading() }, style = Type.Head)
+            Text("Iniciar sesión con Google", Modifier.semantics { heading() }, style = Type.Head)
             if (visit.host.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Lock, "Secure connection", Modifier.size(13.dp), Ink.Dim)
                 // The end of a host says whose it is, so that is what stays when it is too long.

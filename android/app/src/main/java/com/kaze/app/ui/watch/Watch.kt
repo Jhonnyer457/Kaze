@@ -1,5 +1,7 @@
 package com.kaze.app.ui.watch
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.animate
@@ -105,7 +107,7 @@ private fun WatchOf(item: Playing, now: Now) {
         val cut = with(LocalDensity.current) { watchCut(maxWidth, maxHeight, top, now.aspect, crease?.let { Bend(it.flat, it.from.toDp(), it.to.toDp()) }) }
         if (!full) Spacer(Modifier.fillMaxWidth().height(top).background(Color.Black))
         // One place for every layout, so that the picture never stops when the phone is folded.
-        Stage(now, place, captions, full, acts, Modifier.zIndex(1f).padding(top = top).size(if (full) maxWidth else cut.wide, if (full) maxHeight else cut.tall)) { FullActions(item, held.watch, now, below.speed) }
+        Stage(now, place, captions, full, acts, Modifier.zIndex(1f).padding(top = top).size(if (full) maxWidth else cut.wide, if (full) maxHeight else cut.tall).then(if (full) Modifier else Modifier.padding(horizontal = 8.dp, vertical = 4.dp).clip(RoundedCornerShape(16.dp)))) { FullActions(item, held.watch, now, below.speed) }
         if (!full) {
             Box(Modifier.padding(top = cut.under).width(cut.left).fillMaxHeight()) {
                 Below(item, now, held, list, scope, below, withAhead = !cut.two)
@@ -220,7 +222,7 @@ fun TubeMini(modifier: Modifier = Modifier) {
             else if (item.by.isNotEmpty()) Text(item.by, style = Type.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (now.waiting) Box(Modifier.size(48.dp), Alignment.Center) { CircularProgressIndicator(Modifier.size(22.dp), Ink.Text, 2.dp) }
-        else Tap(if (now.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (now.playing) "Pause" else "Play", size = 28.dp) { Play.toggle() }
+        else Tap(if (now.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (now.playing) "Pausar" else "Reproducir", size = 28.dp) { Play.toggle() }
         Tap(Icons.Rounded.Close, "Close the video") { Play.close() }
     }
 }

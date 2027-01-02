@@ -60,7 +60,7 @@ fun FollowPlate(on: Boolean, channel: String, seed: Float, tall: Dp, modifier: M
         }, label = "follow") { yes ->
             Row(Modifier.padding(vertical = 6.dp), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
                 if (yes) Icon(Icons.Rounded.Check, null, Modifier.size(17.dp), Color.White)
-                Text(if (yes) "Subscribed" else "Subscribe", style = Type.Label, color = Color.White, maxLines = 1, softWrap = false)
+                Text(if (yes) "Suscrito" else "Suscribirse", style = Type.Label, color = Color.White, maxLines = 1, softWrap = false)
             }
         }
     }

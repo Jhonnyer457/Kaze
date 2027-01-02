@@ -48,7 +48,7 @@ fun TubeYou(pad: PaddingValues) {
             item("settings") {
                 Column {
                     HorizontalDivider(Modifier.padding(vertical = 8.dp), color = Ink.Line)
-                    MenuLine(Icons.Outlined.Settings, "Settings") { Nav.go(Spot.SettingsPage) }
+                    MenuLine(Icons.Outlined.Settings, "Ajustes") { Nav.go(Spot.SettingsPage) }
                 }
             }
         }
@@ -71,7 +71,7 @@ private fun Stranger() {
     Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(12.dp)) {
         Text("Make it yours", style = Type.Huge)
         Text("Sign in with Google to see your subscriptions, playlists and history here.", style = Type.Body, color = Ink.Dim)
-        Button({ Nav.go(Spot.SignIn) }) { Text("Sign in", style = Type.Label) }
+        Button({ Nav.go(Spot.SignIn) }) { Text("Iniciar sesión", style = Type.Label) }
     }
 }
 
@@ -106,7 +106,7 @@ private fun GuestHistory(onMenu: (Video) -> Unit) {
 private fun HistoryRow(all: List<Video>, onMenu: (Video) -> Unit, empty: @Composable () -> Unit) {
     val some = remember(all) { all.filter { it.plays }.take(20) }
     Column(Modifier.padding(top = 8.dp)) {
-        Title("History", if (some.isEmpty()) null else ({ Nav.go(Spot.VideoList("FEhistory", "History")) }))
+        Title("Historial", if (some.isEmpty()) null else ({ Nav.go(Spot.VideoList("FEhistory", "Historial")) }))
         if (some.isEmpty()) empty()
         else LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(some, { it.key }) { SmallCard(it, onMenu) }
@@ -124,7 +124,7 @@ private fun MemberLists() {
     // The guide may name these two itself, in the account's language.
     val own = remember(guide.items) { guide.items.filter { it.kind == VideoKind.List && it.id != "WL" && it.id != "LL" } }
     Column(Modifier.padding(top = 16.dp)) {
-        Title("Playlists")
+        Title("Listas")
         MenuLine(Icons.Outlined.WatchLater, "Watch later") { Nav.go(Spot.VideoList("WL", "Watch later")) }
         LikedLine()
         own.forEach { list -> MenuLine(Icons.AutoMirrored.Rounded.PlaylistPlay, list.title) { open(list) } }
@@ -137,7 +137,7 @@ private fun MemberLists() {
 private fun GuestLists() {
     val liked by Keep.likedVideos.collectAsState()
     Column(Modifier.padding(top = 16.dp)) {
-        Title("Playlists")
+        Title("Listas")
         LikedLine(videosIn(liked.size))
     }
 }
@@ -145,11 +145,11 @@ private fun GuestLists() {
 @Composable
 private fun DownloadsLine() {
     val all by Saves.all.collectAsState()
-    Column(Modifier.padding(top = 16.dp)) { MenuLine(Icons.Rounded.Download, "Downloads", videosIn(all.count { it.side == Side.Tube && it.step == Step.Done })) { Nav.open(Spot.Downloads) } }
+    Column(Modifier.padding(top = 16.dp)) { MenuLine(Icons.Rounded.Download, "Descargas", videosIn(all.count { it.side == Side.Tube && it.step == Step.Done })) { Nav.open(Spot.Downloads) } }
 }
 
 @Composable
-private fun LikedLine(note: String = "") = MenuLine(Icons.Outlined.ThumbUp, "Liked videos", note) { Nav.go(Spot.VideoList("LL", "Liked videos")) }
+private fun LikedLine(note: String = "") = MenuLine(Icons.Outlined.ThumbUp, "Videos que te gustan", note) { Nav.go(Spot.VideoList("LL", "Videos que te gustan")) }
 
 /** "12 videos"; [more] when the list goes on past those loaded. */
 fun videosIn(n: Int, more: Boolean = false): String = when { more -> "$n+ videos"; n == 1 -> "1 video"; n == 0 -> "No videos yet"; else -> "$n videos" }

@@ -45,10 +45,10 @@ internal fun rememberSaved(side: Side, id: String): Saved? =
     remember(side, id) { Saves.all.map { all -> all.firstOrNull { it.side == side && it.id == id } }.distinctUntilChanged() }.collectAsState(Saves.find(side, id)).value
 
 internal fun Saved?.words(): String = when (this?.step) {
-    null -> "Download"
+    null -> "Descargar"
     Step.Waiting -> "Waiting"
     Step.Loading -> "${(part * 100).toInt()}%"
-    Step.Done -> "Downloaded"
+    Step.Done -> "Descargado"
     Step.Failed -> "Try again"
 }
 
@@ -66,7 +66,7 @@ internal fun tell(context: Context, text: String) = Toast.makeText(context.appli
 /** Songs need no choice: they come in the best sound there is. */
 internal fun saveSongs(context: Context, some: List<Track>) {
     val n = Saves.songs(some)
-    tell(context, when { n == 0 -> "Already in your downloads"; some.size == 1 -> "Downloading"; n == 1 -> "Downloading 1 song"; else -> "Downloading $n songs" })
+    tell(context, when { n == 0 -> "Already in your downloads"; some.size == 1 -> "Descargando"; n == 1 -> "Downloading 1 song"; else -> "Downloading $n songs" })
 }
 
 /** Gives [content] a press that downloads the video, or shows what can be done with a download that is there. */
@@ -89,7 +89,7 @@ internal fun SaveSheet(v: Video, onGone: () -> Unit) {
     fun then(act: () -> Unit) { act(); scope.launch { sheet.hide() }.invokeOnCompletion { onGone() } }
     ModalBottomSheet(onGone, sheetState = sheet, containerColor = Ink.Raised, contentColor = Ink.Text) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
-            Text(if (saved == null) "Download" else saved.title, Modifier.padding(horizontal = 24.dp), style = Type.Title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(if (saved == null) "Descargar" else saved.title, Modifier.padding(horizontal = 24.dp), style = Type.Title, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (saved != null) SavedLines(saved, ::then) else Sizes(v) { h -> then { Saves.video(v, h); tell(context, "Downloading in ${h}p") } }
         }
     }

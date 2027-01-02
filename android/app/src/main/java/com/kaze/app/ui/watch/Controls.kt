@@ -84,7 +84,7 @@ private fun TopRow(now: Now, captions: Captions, full: Boolean, acts: StageActs,
 private fun AutoplaySwitch(stir: () -> Unit) {
     val on by Settings.autoplay.flow.collectAsState()
     val at by animateFloatAsState(if (on) 1f else 0f, spring(0.7f, 500f), label = "autoplay")
-    Box(Modifier.size(52.dp, 48.dp).semantics { contentDescription = "Autoplay" }.toggleable(on, role = Role.Switch) { stir(); Settings.autoplay.set(it) }, Alignment.Center) {
+    Box(Modifier.size(52.dp, 48.dp).semantics { contentDescription = "Reproducción automática" }.toggleable(on, role = Role.Switch) { stir(); Settings.autoplay.set(it) }, Alignment.Center) {
         Box(Modifier.size(34.dp, 14.dp).background(Color.White.copy(alpha = 0.35f), CircleShape))
         Box(Modifier.offset { IntOffset(((at - 0.5f) * 16.dp.toPx()).roundToInt(), 0) }.size(20.dp).background(if (on) Color.White else Color(0xFFB9B2B3), CircleShape), Alignment.Center) {
             Icon(if (on) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, null, Modifier.size(14.dp), Color.Black)
@@ -106,14 +106,14 @@ private fun Disc(icon: ImageVector, says: String, wide: Dp, sign: Dp, on: Boolea
 private fun Middle(now: Now, full: Boolean, stir: () -> Unit, modifier: Modifier) {
     val (big, small) = if (full) 72.dp to 52.dp else 60.dp to 44.dp
     Row(modifier, Arrangement.spacedBy(if (full) 56.dp else 32.dp), Alignment.CenterVertically) {
-        Disc(Icons.Rounded.SkipPrevious, "Previous", small, 28.dp) { stir(); Play.previous() }
+        Disc(Icons.Rounded.SkipPrevious, "Anterior", small, 28.dp) { stir(); Play.previous() }
         // While loading, the stage draws its spinner in this place.
         if (now.waiting) Spacer(Modifier.size(big)) else {
             val ended = Play.player.value?.playbackState == Player.STATE_ENDED
-            val (icon, says) = if (now.playing) Icons.Rounded.Pause to "Pause" else if (ended) Icons.Rounded.Replay to "Play again" else Icons.Rounded.PlayArrow to "Play"
+            val (icon, says) = if (now.playing) Icons.Rounded.Pause to "Pausar" else if (ended) Icons.Rounded.Replay to "Play again" else Icons.Rounded.PlayArrow to "Reproducir"
             Disc(icon, says, big, if (full) 46.dp else 40.dp) { stir(); Play.toggle() }
         }
-        Disc(Icons.Rounded.SkipNext, "Next", small, 28.dp, on = now.index < now.queue.lastIndex) { stir(); Play.next() }
+        Disc(Icons.Rounded.SkipNext, "Siguiente", small, 28.dp, on = now.index < now.queue.lastIndex) { stir(); Play.next() }
     }
 }
 
@@ -135,7 +135,7 @@ private fun Bottom(now: Now, place: Place, full: Boolean, zoom: Zoom, acts: Stag
 @Composable
 private fun LiveSign(place: Place, stir: () -> Unit) {
     val late by remember { derivedStateOf { place.at; Play.behindMs > LATE_MS } }
-    Row(Modifier.heightIn(min = 40.dp).press(if (late) "Go to what is on now" else "Live") { stir(); if (late) Play.toLive() }.wrapContentHeight().background(DISC, CircleShape).padding(horizontal = 11.dp, vertical = 5.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+    Row(Modifier.heightIn(min = 40.dp).press(if (late) "Go to what is on now" else "En vivo") { stir(); if (late) Play.toLive() }.wrapContentHeight().background(DISC, CircleShape).padding(horizontal = 11.dp, vertical = 5.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).background(if (late) Color.White.copy(alpha = 0.6f) else Ink.Bright, CircleShape))
         Text("LIVE", style = Type.Small.copy(fontWeight = FontWeight.SemiBold), color = Color.White.copy(alpha = if (late) 0.75f else 1f))
         if (late) Text("-${clock(Play.behindMs)}", style = Type.Small, color = Color.White.copy(alpha = 0.75f))

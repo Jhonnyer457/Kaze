@@ -74,17 +74,17 @@ private fun More(now: Now, item: Playing) {
     val context = LocalContext.current
     fun done(what: () -> Unit) { open = false; what() }
     Box {
-        Tap(Icons.Rounded.MoreVert, "More") { page = Menu.Main; open = true }
+        Tap(Icons.Rounded.MoreVert, "Más") { page = Menu.Main; open = true }
         DropdownMenu(open, { open = false }, Modifier.widthIn(min = 210.dp), containerColor = Ink.Chip) {
             when (page) {
                 Menu.Main -> {
                     val liked = Likes.has(item.id)
-                    Choice(if (liked) "Remove like" else "Like", if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder) { done { Likes.set(context, item.track, !liked) } }
+                    Choice(if (liked) "Remove like" else "Me gusta", if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder) { done { Likes.set(context, item.track, !liked) } }
                     val saved = rememberSaved(Side.Music, item.id)
                     Choice(if (saved?.step == Step.Done) "Remove download" else saved.words(), saved.sign()) { if (saved == null) done { saveSongs(context, listOf(item.track)) } else if (saved.step == Step.Failed) done { Saves.again(saved) } else if (saved.step == Step.Done) done { Saves.drop(saved) } }
-                    Choice("Share", Icons.Rounded.Share) { done { share(context, item.id) } }
-                    Choice("Sleep timer", Icons.Rounded.Bedtime, Sleep.set) { page = Menu.Sleep }
-                    Choice("Speed", Icons.Rounded.Speed, times(now.speed)) { page = Menu.Speed }
+                    Choice("Compartir", Icons.Rounded.Share) { done { share(context, item.id) } }
+                    Choice("Temporizador", Icons.Rounded.Bedtime, Sleep.set) { page = Menu.Sleep }
+                    Choice("Velocidad", Icons.Rounded.Speed, times(now.speed)) { page = Menu.Speed }
                 }
                 Menu.Sleep -> {
                     for (m in listOf(15, 30, 60)) Choice("$m minutes") { done { Sleep.after(m) } }
@@ -131,7 +131,7 @@ private fun Heart(item: Playing) {
     val context = LocalContext.current
     val liked = Likes.has(item.id)
     val tint by animateColorAsState(if (liked) Ink.Bright else Ink.Text, label = "heart")
-    Tap(if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (liked) "Remove like" else "Like", Modifier.padding(start = 8.dp), 26.dp, tint) { Likes.set(context, item.track, !liked) }
+    Tap(if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (liked) "Remove like" else "Me gusta", Modifier.padding(start = 8.dp), 26.dp, tint) { Likes.set(context, item.track, !liked) }
 }
 
 @Composable
@@ -191,7 +191,7 @@ private fun Buttons(now: Now) {
 
 @Composable
 private fun PlayCircle(now: Now, size: Dp) {
-    Box(Modifier.press(sink = 0.93f) { Play.toggle() }.size(size).clip(CircleShape).background(Color.White).semantics { contentDescription = if (now.playing || now.waiting) "Pause" else "Play" }, Alignment.Center) {
+    Box(Modifier.press(sink = 0.93f) { Play.toggle() }.size(size).clip(CircleShape).background(Color.White).semantics { contentDescription = if (now.playing || now.waiting) "Pausar" else "Reproducir" }, Alignment.Center) {
         if (now.waiting) CircularProgressIndicator(Modifier.size(size * 0.45f), Ink.Back, 3.dp)
         else Icon(if (now.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, Modifier.size(size * 0.56f), Ink.Back)
     }
@@ -200,6 +200,6 @@ private fun PlayCircle(now: Now, size: Dp) {
 /** Play or pause without the circle, for narrow bars. */
 @Composable
 internal fun PlaySmall(now: Now) {
-    if (now.waiting) Box(Modifier.size(48.dp).press("Pause") { Play.toggle() }.semantics { contentDescription = "Loading" }, Alignment.Center) { CircularProgressIndicator(Modifier.size(22.dp), Ink.Text, 2.dp) }
-    else Tap(if (now.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (now.playing) "Pause" else "Play", size = 30.dp) { Play.toggle() }
+    if (now.waiting) Box(Modifier.size(48.dp).press("Pausar") { Play.toggle() }.semantics { contentDescription = "Loading" }, Alignment.Center) { CircularProgressIndicator(Modifier.size(22.dp), Ink.Text, 2.dp) }
+    else Tap(if (now.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (now.playing) "Pausar" else "Reproducir", size = 30.dp) { Play.toggle() }
 }

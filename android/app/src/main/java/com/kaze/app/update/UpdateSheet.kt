@@ -43,7 +43,7 @@ private fun UpdateSheet(u: Update, r: Release, onLater: () -> Unit) {
                 TextButton(onLater, Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Later", style = Type.Label) }
                 val busy = u.stage == Stage.Installing || u.stage == Stage.Loading
                 Button({ Updates.update() }, Modifier.weight(1f).heightIn(min = 48.dp), enabled = !busy, colors = ButtonDefaults.buttonColors(Ink.Blood, Color.White)) {
-                    Text(if (u.stage == Stage.Installing) "Installing" else if (u.stage == Stage.Loading) "Downloading" else "Update", style = Type.Label)
+                    Text(if (u.stage == Stage.Installing) "Installing" else if (u.stage == Stage.Loading) "Descargando" else "Update", style = Type.Label)
                 }
             }
         }

@@ -97,7 +97,7 @@ fun MenuDots(v: Video, onMenu: (Video) -> Unit) = Tap(Icons.Rounded.MoreVert, "M
 @Composable
 fun BigCard(v: Video, onMenu: (Video) -> Unit, modifier: Modifier = Modifier.fillMaxWidth(), round: Boolean = false) {
     Column(modifier.press { open(v) }.padding(bottom = 12.dp)) {
-        Still(v, Cut.Wide, Modifier.fillMaxWidth().aspectRatio(16f / 9f), if (round) RoundedCornerShape(12.dp) else RectangleShape)
+        Still(v, Cut.Wide, Modifier.fillMaxWidth().padding(horizontal = if (round) 0.dp else 10.dp).aspectRatio(16f / 9f), RoundedCornerShape(16.dp))
         Row(Modifier.padding(start = 6.dp, top = 6.dp)) {
             if (v.by.isNotEmpty()) {
                 val touch = if (v.byId.isEmpty()) Modifier else Modifier.clip(CircleShape).clickable(onClickLabel = "Go to ${v.by}", role = Role.Button) { openChannel(v) }.semantics { contentDescription = v.by }
@@ -238,7 +238,7 @@ fun LazyListScope.feedEnd(feed: Feed, empty: String, note: String = "", onStart:
 @Composable
 fun BackRow(title: String) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
-        Tap(Icons.AutoMirrored.Rounded.ArrowBack, "Back") { Nav.back() }
+        Tap(Icons.AutoMirrored.Rounded.ArrowBack, "Atrás") { Nav.back() }
         Text(title, Modifier.weight(1f).padding(end = 12.dp), style = Type.Head, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

@@ -47,7 +47,7 @@ fun TopBar(modifier: Modifier = Modifier) {
             is Spot.MusicFound -> Asked(here.query, Modifier.weight(1f), { searchAgain(here.query) })
             else -> {
                 Box(Modifier.weight(1f)) { Name(Modifier) }
-                Tap(Icons.Filled.Search, "Search", Modifier.padding(end = 4.dp)) { Nav.go(Spot.Search) }
+                Tap(Icons.Filled.Search, "Buscar", Modifier.padding(end = 4.dp)) { Nav.go(Spot.Search) }
             }
         }
         SideSwitch()

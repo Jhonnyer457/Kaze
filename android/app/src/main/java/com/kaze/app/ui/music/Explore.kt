@@ -46,7 +46,7 @@ private fun Tiles(state: LazyListState, pad: PaddingValues, onMood: (Mood) -> Un
     val across = across(200.dp, 2)
     val rows = remember(home.moods, across) { home.moods.chunked(across) }
     LazyColumn(Modifier.fillMaxSize(), state, pad) {
-        item("search", "search") { SearchLook("Search songs, albums, artists") }
+        item("search", "search") { SearchLook("Buscar canciones, álbumes, artistas") }
         if (rows.isNotEmpty()) item("moods head", "head") { ShelfHead("Moods") }
         else if (home.trouble.isNotEmpty()) item("moods trouble", "line") { TroubleLine("Moods did not load. ${home.trouble}") { home.load(true) } }
         else if (!home.loaded) item("moods waiting", "waiting") { Waiting() }
@@ -79,7 +79,7 @@ private fun LazyListScope.cards(title: String, note: String, feed: Feed<Card>) {
 @Composable
 internal fun SearchLook(text: String, modifier: Modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color: Color = Ink.Dim, onPress: () -> Unit = { Nav.go(Spot.Search) }) {
     Row(
-        modifier.fillMaxWidth().heightIn(min = 48.dp).press("Search", onPress = onPress).clip(RoundedCornerShape(12.dp)).background(Ink.Chip).padding(horizontal = 14.dp),
+        modifier.fillMaxWidth().heightIn(min = 48.dp).press("Buscar", onPress = onPress).clip(RoundedCornerShape(12.dp)).background(Ink.Chip).padding(horizontal = 14.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
     ) {
         Icon(Icons.Rounded.Search, null, Modifier.size(22.dp), Ink.Dim)

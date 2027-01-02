@@ -67,15 +67,15 @@ private fun SongMenu(track: Track, onClosed: () -> Unit) {
                 }
             }
             HorizontalDivider(color = Ink.Line)
-            Choice(Icons.AutoMirrored.Rounded.PlaylistPlay, "Play next") { pick { Play.addNext(track); say(context, "Plays next") } }
-            Choice(Icons.AutoMirrored.Rounded.QueueMusic, "Add to queue") { pick { Play.addLast(track); say(context, "Added to queue") } }
-            Choice(if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (liked) "Unlike" else "Like", if (liked) Ink.Bright else Ink.Text) { pick { like(context.applicationContext, track, !liked) } }
+            Choice(Icons.AutoMirrored.Rounded.PlaylistPlay, "Reproducir a continuación") { pick { Play.addNext(track); say(context, "Plays next") } }
+            Choice(Icons.AutoMirrored.Rounded.QueueMusic, "Añadir a la cola") { pick { Play.addLast(track); say(context, "Added to queue") } }
+            Choice(if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (liked) "Unlike" else "Me gusta", if (liked) Ink.Bright else Ink.Text) { pick { like(context.applicationContext, track, !liked) } }
             val saved = rememberSaved(Side.Music, track.id)
-            Choice(saved.sign(), when (saved?.step) { null -> "Download"; Step.Done -> "Remove download"; Step.Failed -> "Try the download again"; else -> "Cancel the download" }) {
+            Choice(saved.sign(), when (saved?.step) { null -> "Descargar"; Step.Done -> "Remove download"; Step.Failed -> "Try the download again"; else -> "Cancel the download" }) {
                 pick { if (saved == null) saveSongs(context, listOf(track)) else if (saved.step == Step.Failed) Saves.again(saved) else Saves.drop(saved) }
             }
             Choice(Icons.Rounded.Radio, "Start radio") { pick { playOne(track) } }
-            Choice(Icons.Rounded.Share, "Share") { pick { share(context, track) } }
+            Choice(Icons.Rounded.Share, "Compartir") { pick { share(context, track) } }
         }
     }
 }

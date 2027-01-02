@@ -101,7 +101,7 @@ private fun VideoMenu(v: Video, onClose: () -> Unit) {
     val item = there ?: v
     ModalBottomSheet(onClose, sheetState = sheet, containerColor = Ink.Raised) {
         Column(Modifier.padding(bottom = 12.dp)) {
-            MenuLine(if (on) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp, if (on) "Unlike" else "Like") {
+            MenuLine(if (on) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp, if (on) "Unlike" else "Me gusta") {
                 then {
                     if (mine == null) Keep.likeVideo(v, !on)
                     else attempt(context, { if (on) mine.drop(item) else mine.put(item) }, { if (on) mine.put(item) else mine.drop(item) }) { YouTube.rate(v.id, !on) }
@@ -109,7 +109,7 @@ private fun VideoMenu(v: Video, onClose: () -> Unit) {
             }
             if (v.byId.isNotEmpty()) MenuLine(Icons.Outlined.AccountCircle, "Go to channel") { onClose(); openChannel(v) }
             if (!v.live) Saving(v) { saved, press -> MenuLine(saved.sign(), saved.words(), onPress = press) }
-            MenuLine(Icons.Outlined.Share, "Share") { then { share(context, v) } }
+            MenuLine(Icons.Outlined.Share, "Compartir") { then { share(context, v) } }
         }
     }
 }

@@ -132,7 +132,7 @@ internal fun NowSheet(now: Now, item: Playing, place: SheetPlace) {
                     if (item.by.isNotEmpty()) Text(item.by, style = Type.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 PlaySmall(now)
-                Tap(Icons.Rounded.KeyboardArrowDown, "Close") { scope.launch { place.close() } }
+                Tap(Icons.Rounded.KeyboardArrowDown, "Cerrar") { scope.launch { place.close() } }
             }
             Row(Modifier.fillMaxWidth()) { for (tab in SheetTab.entries) SheetTabButton(tab, tab == place.tab, Modifier.weight(1f)) { place.tab = tab } }
         }

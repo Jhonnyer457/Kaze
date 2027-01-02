@@ -54,26 +54,26 @@ internal fun Panel(title: String, onClose: () -> Unit, content: @Composable (roo
             if (drawer) Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 9.dp).size(36.dp, 4.dp).background(Color.White.copy(alpha = 0.6f), CircleShape))
             Row(Modifier.fillMaxWidth().weight(1f).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), style = Type.Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Tap(Icons.Rounded.Close, "Close", onPress = onClose)
+                Tap(Icons.Rounded.Close, "Cerrar", onPress = onClose)
             }
         }
     }
 }
 
 @Composable
-internal fun AboutPanel(watch: Watch, title: String, onClose: () -> Unit) = Panel("Description", onClose) { room ->
+internal fun AboutPanel(watch: Watch, title: String, onClose: () -> Unit) = Panel("Descripción", onClose) { room ->
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(room).padding(16.dp), Arrangement.spacedBy(14.dp)) {
         Text(title, style = Type.Title)
         val facts = listOfNotNull(watch.likes.takeIf { hasNumber(it) }?.let { "$it likes" }, watch.views.ifEmpty { null }, watch.`when`.ifEmpty { null })
         if (facts.isNotEmpty()) Text(facts.joinToString(" • "), style = Type.Label, color = Ink.Dim)
-        if (watch.video.about.isNotBlank()) Text(linked(watch.video.about), style = Type.Body) else Text("No description", style = Type.Body, color = Ink.Dim)
+        if (watch.video.about.isNotBlank()) Text(linked(watch.video.about), style = Type.Body) else Text("Sin descripción", style = Type.Body, color = Ink.Dim)
     }
 }
 
 internal fun hasNumber(text: String) = text.any { it.isDigit() }
 
 @Composable
-internal fun TalkPanel(talk: TalkHeld, onClose: () -> Unit) = Panel("Comments", onClose) { room ->
+internal fun TalkPanel(talk: TalkHeld, onClose: () -> Unit) = Panel("Comentarios", onClose) { room ->
     val opened = remember(talk) { mutableStateMapOf<String, Boolean>() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = room) {
         if (talk.orders.size > 1) item("orders", "orders") {
@@ -91,7 +91,7 @@ internal fun TalkPanel(talk: TalkHeld, onClose: () -> Unit) = Panel("Comments", 
             }
         }
         if (talk.next.isNotEmpty()) item(if (talk.remarks.isEmpty()) "first" else "more", "more") { MoreRemarks(talk) }
-        else if (talk.remarks.isEmpty()) item("none", "none") { Notice("No comments yet") }
+        else if (talk.remarks.isEmpty()) item("none", "none") { Notice("Aún no hay comentarios") }
     }
 }
 
@@ -103,7 +103,7 @@ private fun MoreRemarks(talk: TalkHeld, asButton: Boolean = false) {
     if (!asButton) LaunchedEffect(talk, talk.next) { talk.more() }
     when {
         talk.trouble.isNotEmpty() -> Notice(talk.trouble, action = "Try again") { scope.launch { talk.more() } }
-        asButton && !busy -> Text("Show more replies", Modifier.fillMaxWidth().clickable(role = Role.Button) { busy = true; scope.launch { try { talk.more() } finally { busy = false } } }.padding(start = 60.dp, top = 15.dp, bottom = 15.dp), style = Type.Label, color = Ink.Bright)
+        asButton && !busy -> Text("Ver más respuestas", Modifier.fillMaxWidth().clickable(role = Role.Button) { busy = true; scope.launch { try { talk.more() } finally { busy = false } } }.padding(start = 60.dp, top = 15.dp, bottom = 15.dp), style = Type.Label, color = Ink.Bright)
         else -> Waiting()
     }
 }
@@ -121,7 +121,7 @@ private fun RemarkRow(r: Remark, open: Boolean, modifier: Modifier = Modifier, s
             }
             Text(listOf(r.by, r.`when`).filter { it.isNotEmpty() }.joinToString(" • "), style = Type.Small, color = if (r.maker) Ink.Bright else Ink.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(linked(r.text), Modifier.padding(top = 3.dp), style = Type.Body, maxLines = if (whole) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis, onTextLayout = { if (it.hasVisualOverflow) long = true })
-            if (long) Words(if (whole) "Show less" else "Read more", Ink.Dim) { whole = !whole }
+            if (long) Words(if (whole) "Ver menos" else "Read more", Ink.Dim) { whole = !whole }
             Row(Modifier.heightIn(min = 30.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                 if (hasNumber(r.likes)) {
                     Icon(Icons.Outlined.ThumbUp, "Likes", Modifier.size(14.dp), Ink.Dim)
@@ -129,12 +129,12 @@ private fun RemarkRow(r: Remark, open: Boolean, modifier: Modifier = Modifier, s
                 }
                 if (r.loved) Icon(Icons.Rounded.Favorite, "Liked by the channel", Modifier.padding(start = 8.dp).size(14.dp), Ink.Blood)
             }
-            if (r.thread.isNotEmpty()) Words(if (open) "Hide replies" else repliesName(r.replies), Ink.Bright, onReplies)
+            if (r.thread.isNotEmpty()) Words(if (open) "Ocultar respuestas" else repliesName(r.replies), Ink.Bright, onReplies)
         }
     }
 }
 
-private fun repliesName(count: String) = when { !hasNumber(count) -> "Show replies"; count == "1" -> "1 reply"; count.any { it.isLetter() && it.isLowerCase() } -> count; else -> "$count replies" }
+private fun repliesName(count: String) = when { !hasNumber(count) -> "Ver respuestas"; count == "1" -> "1 reply"; count.any { it.isLetter() && it.isLowerCase() } -> count; else -> "$count replies" }
 
 @Composable
 private fun Words(text: String, color: Color, onPress: () -> Unit) {

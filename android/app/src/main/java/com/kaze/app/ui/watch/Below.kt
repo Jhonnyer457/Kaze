@@ -135,7 +135,7 @@ internal fun FollowButton(watch: Watch) {
 
 @Composable
 private fun LikeButton(item: Playing, watch: Watch) = Liking(item, watch) { on, press ->
-    Bubble(watch.likes.takeIf { hasNumber(it) } ?: if (on) "Liked" else "Like", if (on) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp, on, says = if (on) "Liked" else "Not liked", onPress = press)
+    Bubble(watch.likes.takeIf { hasNumber(it) } ?: if (on) "Liked" else "Me gusta", if (on) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp, on, says = if (on) "Liked" else "Not liked", onPress = press)
 }
 
 @Composable
@@ -144,9 +144,9 @@ private fun Actions(item: Playing, watch: Watch, now: Now, onSpeed: () -> Unit) 
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 6.dp), Arrangement.spacedBy(8.dp)) {
         LikeButton(item, watch)
         if (!now.live) Saving(item.video.copy(title = watch.video.title.ifEmpty { item.title }, by = watch.video.by.ifEmpty { item.by }, byId = watch.video.byId.ifEmpty { item.byId })) { saved, press -> Bubble(saved.words(), saved.sign(), saved != null, onPress = press) }
-        Bubble("Share", Icons.Rounded.Share) { share(context, item) }
-        Bubble("Sound only", Icons.Rounded.Headphones, now.pictureOff, if (now.pictureOff) Ink.Blood else Ink.Chip) { Play.picture(now.pictureOff) }
-        Bubble(if (now.speed == 1f) "Speed" else "${now.speed.toString().removeSuffix(".0")}x", Icons.Rounded.Speed, onPress = onSpeed)
+        Bubble("Compartir", Icons.Rounded.Share) { share(context, item) }
+        Bubble("Solo audio", Icons.Rounded.Headphones, now.pictureOff, if (now.pictureOff) Ink.Blood else Ink.Chip) { Play.picture(now.pictureOff) }
+        Bubble(if (now.speed == 1f) "Velocidad" else "${now.speed.toString().removeSuffix(".0")}x", Icons.Rounded.Speed, onPress = onSpeed)
     }
 }
 
@@ -155,9 +155,9 @@ private fun Actions(item: Playing, watch: Watch, now: Now, onSpeed: () -> Unit) 
 internal fun FullActions(item: Playing, watch: Watch?, now: Now, onSpeed: () -> Unit) {
     val context = LocalContext.current
     Row(verticalAlignment = Alignment.CenterVertically) {
-        if (watch != null) Liking(item, watch) { on, press -> Clear(watch.likes.takeIf { hasNumber(it) } ?: "Like", if (on) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp, if (on) Ink.Bright else Color.White, press) }
-        Clear("Share", Icons.Rounded.Share) { share(context, item) }
-        Clear(if (now.speed == 1f) "Speed" else "${now.speed.toString().removeSuffix(".0")}x", Icons.Rounded.Speed, onPress = onSpeed)
+        if (watch != null) Liking(item, watch) { on, press -> Clear(watch.likes.takeIf { hasNumber(it) } ?: "Me gusta", if (on) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp, if (on) Ink.Bright else Color.White, press) }
+        Clear("Compartir", Icons.Rounded.Share) { share(context, item) }
+        Clear(if (now.speed == 1f) "Velocidad" else "${now.speed.toString().removeSuffix(".0")}x", Icons.Rounded.Speed, onPress = onSpeed)
     }
 }
 
@@ -207,11 +207,11 @@ private fun TalkCard(talk: TalkHeld, onOpen: () -> Unit) {
     val press = { if (failed) { scope.launch { talk.more() }; Unit } else onOpen() }
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp).clip(RoundedCornerShape(12.dp)).background(Ink.Raised)
-            .clickable(onClickLabel = if (failed) "Try again" else "Show all comments", role = Role.Button, onClick = press).padding(14.dp),
+            .clickable(onClickLabel = if (failed) "Try again" else "Ver todos los comentarios", role = Role.Button, onClick = press).padding(14.dp),
         Arrangement.spacedBy(8.dp),
     ) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            Text("Comments", style = Type.Label)
+            Text("Comentarios", style = Type.Label)
             Text(talk.count.substringBefore(' ').takeIf { hasNumber(it) }.orEmpty(), Modifier.weight(1f), style = Type.Small)
             if (!failed) Icon(Icons.Rounded.UnfoldMore, null, Modifier.size(18.dp), Ink.Dim)
         }
@@ -221,8 +221,8 @@ private fun TalkCard(talk: TalkHeld, onOpen: () -> Unit) {
                 Text(first.text, style = Type.Small, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             failed -> { Text(talk.trouble, style = Type.Small); Text("Try again", style = Type.Label, color = Ink.Bright) }
-            talk.next.isEmpty() -> Text("No comments yet", style = Type.Small)
-            else -> Text("Loading comments", style = Type.Small)
+            talk.next.isEmpty() -> Text("Aún no hay comentarios", style = Type.Small)
+            else -> Text("Cargando comentarios", style = Type.Small)
         }
     }
 }
@@ -233,7 +233,7 @@ private fun NextHead() {
     Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Up next", Modifier.weight(1f), style = Type.Head)
         Row(Modifier.heightIn(min = 48.dp).toggleable(on, role = Role.Switch) { Settings.autoplay.set(it) }, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            Text("Autoplay", style = Type.Label, color = Ink.Dim)
+            Text("Reproducción automática", style = Type.Label, color = Ink.Dim)
             Switch(on, null)
         }
     }
@@ -243,7 +243,7 @@ private fun NextHead() {
 private fun NextStill(v: Video, modifier: Modifier, shape: androidx.compose.ui.graphics.Shape, edge: androidx.compose.ui.unit.Dp) {
     Box(modifier.aspectRatio(16f / 9f)) {
         Art(v.still, Modifier.fillMaxSize(), shape)
-        val badge = if (v.live) "Live" else v.length
+        val badge = if (v.live) "En vivo" else v.length
         if (badge.isNotEmpty()) Text(
             badge, Modifier.align(Alignment.BottomEnd).padding(edge).background(if (v.live) Ink.Blood else Color.Black.copy(alpha = 0.8f), RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
             style = Type.Tiny, color = Color.White,
@@ -254,7 +254,7 @@ private fun NextStill(v: Video, modifier: Modifier, shape: androidx.compose.ui.g
 /** Picture left, words right, for the narrow column. */
 @Composable
 private fun NextRow(v: Video) {
-    Row(Modifier.fillMaxWidth().press("Play") { Play.video(v) }.padding(horizontal = 14.dp, vertical = 6.dp), Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().press("Reproducir") { Play.video(v) }.padding(horizontal = 14.dp, vertical = 6.dp), Arrangement.spacedBy(12.dp)) {
         NextStill(v, Modifier.weight(0.44f), RoundedCornerShape(10.dp), 5.dp)
         Column(Modifier.weight(0.56f).padding(top = 2.dp), Arrangement.spacedBy(3.dp)) {
             Text(v.title, style = Type.Label, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -266,7 +266,7 @@ private fun NextRow(v: Video) {
 
 @Composable
 private fun NextCard(v: Video) {
-    Column(Modifier.fillMaxWidth().press("Play") { Play.video(v) }.padding(bottom = 16.dp)) {
+    Column(Modifier.fillMaxWidth().press("Reproducir") { Play.video(v) }.padding(bottom = 16.dp)) {
         NextStill(v, Modifier.fillMaxWidth(), RectangleShape, 8.dp)
         Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 11.dp), Arrangement.spacedBy(12.dp)) {
             if (v.face.isNotEmpty()) Face(v.face, v.by, 36.dp)

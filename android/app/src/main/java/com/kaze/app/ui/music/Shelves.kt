@@ -84,7 +84,7 @@ private fun SongColumns(shelf: Shelf, menu: (Track) -> Unit) {
 @Composable
 private fun PlayAll(onPress: () -> Unit) {
     Box(Modifier.heightIn(min = 48.dp).press(onPress = onPress), Alignment.Center) {
-        Text("Play all", Modifier.border(1.dp, Ink.Line, CircleShape).padding(horizontal = 14.dp, vertical = 8.dp), style = Type.Label)
+        Text("Reproducir todo", Modifier.border(1.dp, Ink.Line, CircleShape).padding(horizontal = 14.dp, vertical = 8.dp), style = Type.Label)
     }
 }
 

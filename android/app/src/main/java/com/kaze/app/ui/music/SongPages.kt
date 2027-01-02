@@ -73,8 +73,8 @@ fun LikedSongs(pad: PaddingValues) {
     val feed = if (member) held("likes") { Feed(Track::id, { YouTube.likes(it).run { Page(tracks, next) } }) { YouTube.likes().run { Page(tracks, next) } } } else null
     LaunchedEffect(feed, feed?.loaded) { if (feed?.loaded == true) feed.rest() }
     val songs = feed?.items ?: kept
-    SongsPage("Liked songs", songs, feed, "No liked songs yet", "Open the menu of a song and choose Like.", pad) {
-        Head("Liked songs", "", songs, Pack(Side.Music, "liked", "Liked songs", "", emptyList()), feed?.after(true) ?: Rest.None, { Spacer(Modifier.fillMaxSize().background(Ink.Dried)) }) { LikedArt(200.dp) }
+    SongsPage("Canciones que te gustan", songs, feed, "No liked songs yet", "Open the menu of a song and choose Like.", pad) {
+        Head("Canciones que te gustan", "", songs, Pack(Side.Music, "liked", "Canciones que te gustan", "", emptyList()), feed?.after(true) ?: Rest.None, { Spacer(Modifier.fillMaxSize().background(Ink.Dried)) }) { LikedArt(200.dp) }
     }
 }
 
@@ -103,7 +103,7 @@ private fun FoldedTitle(title: String, scrolled: () -> Float) {
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = ((scrolled() - 260.dp.toPx()) / 60.dp.toPx()).coerceIn(0f, 1f) }.background(Ink.Back).clearAndSetSemantics {}, Alignment.CenterStart) {
             Text(title, Modifier.padding(start = 56.dp, end = 16.dp), style = Type.Head, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Tap(Icons.AutoMirrored.Rounded.ArrowBack, "Back", Modifier.align(Alignment.CenterStart).padding(start = 4.dp)) { Nav.back() }
+        Tap(Icons.AutoMirrored.Rounded.ArrowBack, "Atrás", Modifier.align(Alignment.CenterStart).padding(start = 4.dp)) { Nav.back() }
     }
 }
 
@@ -163,8 +163,8 @@ private fun PlayButtons(songs: List<Track>, pack: Pack, more: Rest) {
         SavingList(Side.Music, pack.id, remember(songs) { songs.mapTo(HashSet()) { it.id } }, { if (more == Rest.Coming) tell(context, "Still reading the list") else saveSongList(context, pack, songs) }) { state, press ->
             Round(state.sign, state.says, 52.dp, Color(0x33FFFFFF), if (state.whole) Ink.Bright else Color.White, press)
         }
-        Round(Icons.Rounded.PlayArrow, "Play", 68.dp, Ink.Blood) { playAll(songs) }
-        Round(Icons.Rounded.Shuffle, "Shuffle", 52.dp, Color(0x33FFFFFF)) { playAll(songs.shuffled()) }
+        Round(Icons.Rounded.PlayArrow, "Reproducir", 68.dp, Ink.Blood) { playAll(songs) }
+        Round(Icons.Rounded.Shuffle, "Aleatorio", 52.dp, Color(0x33FFFFFF)) { playAll(songs.shuffled()) }
     }
 }
 

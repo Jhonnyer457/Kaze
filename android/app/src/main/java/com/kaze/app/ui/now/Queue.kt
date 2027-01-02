@@ -124,7 +124,7 @@ private fun QueueLine(row: QueueRow, current: Boolean, playing: Boolean, held: B
         Icon(Icons.Rounded.Delete, null, Modifier.align(Alignment.CenterStart).padding(start = 20.dp).graphicsLayer { alpha = if (x.far > 0f) 1f else 0f }, Ink.Text)
         Icon(Icons.Rounded.Delete, null, Modifier.align(Alignment.CenterEnd).padding(end = 20.dp).graphicsLayer { alpha = if (x.far < 0f) 1f else 0f }, Ink.Text)
         Row(
-            Modifier.fillMaxWidth().graphicsLayer { translationX = x.far }.background(back).clickable(onClickLabel = "Play") { order.placeOf(row.key).let { if (it >= 0) Play.jump(it) } }.then(actions).heightIn(min = 64.dp).padding(start = 16.dp),
+            Modifier.fillMaxWidth().graphicsLayer { translationX = x.far }.background(back).clickable(onClickLabel = "Reproducir") { order.placeOf(row.key).let { if (it >= 0) Play.jump(it) } }.then(actions).heightIn(min = 64.dp).padding(start = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(contentAlignment = Alignment.Center) {

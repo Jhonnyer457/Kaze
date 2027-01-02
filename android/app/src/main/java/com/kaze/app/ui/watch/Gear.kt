@@ -88,9 +88,9 @@ private fun tall(film: Film) = if (film.live.isEmpty()) minOf(film.width, film.h
 @Composable
 private fun AllPage(now: Now, captions: Captions, onPage: (GearPage) -> Unit) {
     val film = now.item?.let { Reels.filmNow(it.id) }
-    if (film != null && film.heights.isNotEmpty() && !now.pictureOff) Entry(Icons.Rounded.HighQuality, "Quality", "${tall(film)}p") { onPage(GearPage.Quality) }
-    Entry(Icons.Rounded.Speed, "Speed", speedName(now.speed)) { onPage(GearPage.Speed) }
-    Entry(Icons.Rounded.ClosedCaption, "Captions", captions.chosen?.name ?: "Off") { onPage(GearPage.Captions) }
+    if (film != null && film.heights.isNotEmpty() && !now.pictureOff) Entry(Icons.Rounded.HighQuality, "Calidad", "${tall(film)}p") { onPage(GearPage.Quality) }
+    Entry(Icons.Rounded.Speed, "Velocidad", speedName(now.speed)) { onPage(GearPage.Speed) }
+    Entry(Icons.Rounded.ClosedCaption, "Subtítulos", captions.chosen?.name ?: "Off") { onPage(GearPage.Captions) }
     val loops = now.repeat == Player.REPEAT_MODE_ONE
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp).toggleable(loops, role = Role.Switch) { Play.repeat(if (it) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF) }.padding(horizontal = 20.dp),
@@ -104,7 +104,7 @@ private fun AllPage(now: Now, captions: Captions, onPage: (GearPage) -> Unit) {
 
 @Composable
 private fun QualityPage(now: Now, onPage: (GearPage?) -> Unit) {
-    Heading("Quality", onPage)
+    Heading("Calidad", onPage)
     val film = now.item?.let { Reels.filmNow(it.id) } ?: return Waiting()
     val current = tall(film)
     film.heights.distinct().sortedDescending().forEach { h -> Choice("${h}p", h == current) { if (h != current) Play.quality(h); onPage(null) } }
@@ -112,13 +112,13 @@ private fun QualityPage(now: Now, onPage: (GearPage?) -> Unit) {
 
 @Composable
 private fun SpeedPage(now: Now, onPage: (GearPage?) -> Unit) {
-    Heading("Speed", onPage)
+    Heading("Velocidad", onPage)
     SPEEDS.forEach { x -> Choice(speedName(x), x == now.speed) { Play.speed(x); onPage(null) } }
 }
 
 @Composable
 private fun CaptionsPage(captions: Captions, scope: CoroutineScope, onPage: (GearPage?) -> Unit) {
-    Heading("Captions", onPage)
+    Heading("Subtítulos", onPage)
     LaunchedEffect(captions) { captions.find() }
     val tracks = captions.tracks
     when {

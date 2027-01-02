@@ -27,10 +27,10 @@ import java.io.ByteArrayOutputStream
 
 /** One choice of YouTube's own filters: [field] and [value] are its numbers for it. */
 internal enum class Pick(val label: String, val field: Int, val value: Int) {
-    Videos("Videos", 2, 1), Shorts("Shorts", 2, 9), Channels("Channels", 2, 2), Playlists("Playlists", 2, 3),
+    Videos("Videos", 2, 1), Shorts("Shorts", 2, 9), Channels("Channels", 2, 2), Playlists("Listas", 2, 3),
     Brief("Under 3 minutes", 3, 4), Middling("3 - 20 minutes", 3, 5), Long("Over 20 minutes", 3, 2),
     Today("Today", 1, 2), Week("This week", 1, 3), Month("This month", 1, 4), Year("This year", 1, 5),
-    Live("Live", 8, 1), Sharp("4K", 14, 1), High("HD", 4, 1), Words("Subtitles/CC", 5, 1), Free("Creative Commons", 6, 1),
+    Live("En vivo", 8, 1), Sharp("4K", 14, 1), High("HD", 4, 1), Words("Subtitles/CC", 5, 1), Free("Creative Commons", 6, 1),
     Round("360°", 15, 1), Half("VR180", 26, 1), Deep("3D", 7, 1), Bright("HDR", 25, 1),
 }
 

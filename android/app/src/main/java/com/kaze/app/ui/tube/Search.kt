@@ -93,16 +93,16 @@ private fun SearchField(field: TextFieldValue, onChange: (TextFieldValue) -> Uni
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
-        Tap(Icons.AutoMirrored.Rounded.ArrowBack, "Back") { Nav.back() }
+        Tap(Icons.AutoMirrored.Rounded.ArrowBack, "Atrás") { Nav.back() }
         Row(Modifier.weight(1f).clip(Pill).background(Ink.Chip).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             BasicTextField(
-                field, onChange, Modifier.weight(1f).padding(start = 16.dp, top = 12.dp, bottom = 12.dp).focusRequester(focus).semantics { contentDescription = "Search YouTube" },
+                field, onChange, Modifier.weight(1f).padding(start = 16.dp, top = 12.dp, bottom = 12.dp).focusRequester(focus).semantics { contentDescription = "Buscar en YouTube" },
                 textStyle = Type.Head.copy(fontWeight = Type.Body.fontWeight), singleLine = true, cursorBrush = SolidColor(Ink.Bright),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
-                decorationBox = { inner -> Box { if (field.text.isEmpty()) Text("Search YouTube", style = Type.Head.copy(fontWeight = Type.Body.fontWeight), color = Ink.Faint, maxLines = 1); inner() } },
+                decorationBox = { inner -> Box { if (field.text.isEmpty()) Text("Buscar en YouTube", style = Type.Head.copy(fontWeight = Type.Body.fontWeight), color = Ink.Faint, maxLines = 1); inner() } },
             )
             if (field.text.isEmpty()) Spacer(Modifier.width(16.dp))
-            else Tap(Icons.Rounded.Close, "Clear", size = 20.dp, tint = Ink.Dim) { onChange(TextFieldValue()) }
+            else Tap(Icons.Rounded.Close, "Borrar", size = 20.dp, tint = Ink.Dim) { onChange(TextFieldValue()) }
         }
     }
 }

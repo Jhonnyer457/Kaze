@@ -53,7 +53,7 @@ internal fun SavingList(side: Side, id: String, ids: Set<String>, save: () -> Un
         here.any { it.step == Step.Waiting || it.step == Step.Loading } -> content(ListState(Icons.Rounded.Downloading, "Downloading, $done of ${here.size} ready")) { Nav.go(Spot.SavedList(id)) }
         failed.isNotEmpty() -> content(ListState(Icons.Rounded.Refresh, "Try again, ${failed.size} did not load")) { Saves.againAll(failed) }
         fresh > 0 -> content(ListState(Icons.Rounded.Download, "Download $fresh new"), save)
-        else -> content(ListState(Icons.Rounded.DownloadDone, "Downloaded", true)) { Nav.go(Spot.SavedList(id)) }
+        else -> content(ListState(Icons.Rounded.DownloadDone, "Descargado", true)) { Nav.go(Spot.SavedList(id)) }
     }
 }
 

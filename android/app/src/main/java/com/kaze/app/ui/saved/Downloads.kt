@@ -54,11 +54,11 @@ fun DownloadsPage(pad: PaddingValues) {
     val single = remember(mine, held) { mine.filter { it.own || it.id !in held } }
     val done = remember(mine) { mine.filter { it.step == Step.Done } }
     Column(Modifier.fillMaxSize()) {
-        Text("Downloads", Modifier.padding(start = 16.dp, top = 12.dp, bottom = 8.dp).semantics { heading() }, style = Type.Huge)
+        Text("Descargas", Modifier.padding(start = 16.dp, top = 12.dp, bottom = 8.dp).semantics { heading() }, style = Type.Huge)
         Items(single, pad, inOrder = false) {
             if (mine.isEmpty()) item("empty") { if (side == Side.Tube) Notice("No downloaded videos yet", "Press Download under a video or on a playlist. Downloads play without internet.") else Notice("No downloaded songs yet", "Press Download on a playlist, or in the menu of a song. Downloads play without internet.") }
-            else item("head") { Head(if (side == Side.Tube) Icons.Rounded.VideoLibrary else Icons.Rounded.MusicNote, if (side == Side.Tube) "Videos" else "Songs", factsOf(done), mine.size - done.size, done.isNotEmpty()) { playSaved(done, 0) } }
-            if (packs.isNotEmpty()) item("lists") { Title("Playlists") }
+            else item("head") { Head(if (side == Side.Tube) Icons.Rounded.VideoLibrary else Icons.Rounded.MusicNote, if (side == Side.Tube) "Videos" else "Canciones", factsOf(done), mine.size - done.size, done.isNotEmpty()) { playSaved(done, 0) } }
+            if (packs.isNotEmpty()) item("lists") { Title("Listas") }
             items(packs, { "list ${it.id}" }, { "list" }) { p -> PackRow(p, remember(p, mine) { p.among(mine) }) }
             if (packs.isNotEmpty() && single.isNotEmpty()) item("singles") { Title(if (side == Side.Tube) "Single videos" else "Single songs") }
         }
@@ -172,14 +172,14 @@ private fun PackHead(p: Pack, all: List<Saved>, done: List<Saved>) {
         }
         if (done.size < all.size) Column(verticalArrangement = Arrangement.spacedBy(5.dp)) { Along(all, done.size) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button({ playSaved(done, 0) }, Modifier.weight(1f), done.isNotEmpty(), colors = ButtonDefaults.buttonColors(Ink.Text, Ink.Back)) { Text("Play all", style = Type.Label, color = LocalContentColor.current, maxLines = 1) }
-            Button({ playSaved(done, 0, mixed = true) }, Modifier.weight(1f), done.isNotEmpty(), colors = ButtonDefaults.buttonColors(Ink.Chip, Ink.Text)) { Text("Shuffle", style = Type.Label, color = LocalContentColor.current, maxLines = 1) }
+            Button({ playSaved(done, 0) }, Modifier.weight(1f), done.isNotEmpty(), colors = ButtonDefaults.buttonColors(Ink.Text, Ink.Back)) { Text("Reproducir todo", style = Type.Label, color = LocalContentColor.current, maxLines = 1) }
+            Button({ playSaved(done, 0, mixed = true) }, Modifier.weight(1f), done.isNotEmpty(), colors = ButtonDefaults.buttonColors(Ink.Chip, Ink.Text)) { Text("Aleatorio", style = Type.Label, color = LocalContentColor.current, maxLines = 1) }
             if (failed.isNotEmpty()) Tap(Icons.Rounded.Refresh, "Try again what did not load") { Saves.againAll(failed) }
             Tap(Icons.Rounded.Delete, "Remove this playlist from the phone", tint = Ink.Dim) { asks = true }
         }
     }
     if (asks) AlertDialog(
-        { asks = false }, { TextButton({ asks = false; Saves.dropPack(p) }) { Text("Remove", style = Type.Label, color = Ink.Bright) } },
+        { asks = false }, { TextButton({ asks = false; Saves.dropPack(p) }) { Text("Quitar", style = Type.Label, color = Ink.Bright) } },
         dismissButton = { TextButton({ asks = false }) { Text("Keep", style = Type.Label) } }, containerColor = Ink.Raised,
         title = { Text("Remove this playlist?", style = Type.Title) },
         text = { Text("Its downloads leave this phone. What you also downloaded by itself or in another playlist stays.", style = Type.Body) },
@@ -194,7 +194,7 @@ private fun Head(icon: ImageVector, title: String, facts: String, coming: Int, d
             Text(title, style = Type.Title)
             Text(listOf(facts.takeIf { done }.orEmpty(), if (coming > 0) "$coming on the way" else "").filter { it.isNotEmpty() }.joinToString(" • "), style = Type.Small)
         }
-        if (done) Box(Modifier.size(48.dp).press("Play all", 0.92f, onPlay).background(Color.White, CircleShape), Alignment.Center) { Icon(Icons.Rounded.PlayArrow, "Play all", Modifier.size(30.dp), Color.Black) }
+        if (done) Box(Modifier.size(48.dp).press("Reproducir todo", 0.92f, onPlay).background(Color.White, CircleShape), Alignment.Center) { Icon(Icons.Rounded.PlayArrow, "Reproducir todo", Modifier.size(30.dp), Color.Black) }
     }
 }
 

@@ -107,7 +107,7 @@ private fun Everything(query: String, finds: Finds, pad: PaddingValues, menu: (T
 private fun LazyListScope.part(part: Part, feed: Feed<*>, onPart: (Part) -> Unit, bare: Boolean = feed.items.isEmpty(), content: LazyListScope.() -> Unit) {
     if (feed.trouble.isNotEmpty()) return item("trouble $part", "line") { TroubleLine("${part.name} did not load. ${feed.trouble}") { feed.load(true) } }
     if (bare) return
-    item("head $part", "head") { ShelfHead(part.name) { TextButton({ onPart(part) }) { Text("Show all", style = Type.Label, color = Ink.Dim) } } }
+    item("head $part", "head") { ShelfHead(part.name) { TextButton({ onPart(part) }) { Text("Ver todo", style = Type.Label, color = Ink.Dim) } } }
     content()
 }
 
@@ -119,7 +119,7 @@ private fun TopResult(pick: Pick, menu: (Track) -> Unit) {
     Column {
         ShelfHead("Top result")
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp).press(if (song != null) "Play" else "Open") { if (song != null) playOne(song) else if (card != null) Nav.go(Spot.Mix(card)) }
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).press(if (song != null) "Reproducir" else "Open") { if (song != null) playOne(song) else if (card != null) Nav.go(Spot.Mix(card)) }
                 .clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(Ink.Dried, Ink.Raised))).padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 6.dp),
             Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
         ) {

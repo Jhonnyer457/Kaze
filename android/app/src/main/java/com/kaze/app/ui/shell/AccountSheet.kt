@@ -32,7 +32,7 @@ internal fun AccountButton(modifier: Modifier) {
     var open by remember { mutableStateOf(false) }
     // Right after signing in the account has no name yet; ask for it once.
     LaunchedEffect(who) { if (who == Who.Member(Profile())) Account.refresh() }
-    BarItem("You", false, modifier.clickable(null, null, onClickLabel = "Open your account", role = Role.Button) { open = true }) { ink ->
+    BarItem("Tú", false, modifier.clickable(null, null, onClickLabel = "Open your account", role = Role.Button) { open = true }) { ink ->
         if (me != null) Face(me.photo, me.name, BAR_SIGN) else Icon(Icons.Outlined.AccountCircle, null, Modifier.size(BAR_SIGN), ink)
     }
     if (open) AccountSheet(who) { open = false }
@@ -49,13 +49,13 @@ private fun AccountSheet(who: Who, onGone: () -> Unit) {
             if (who is Who.Member) {
                 Member(who.profile)
                 Yours { leave { Nav.go(Spot.TubeYou) } }
-                Line(Icons.Outlined.Settings, "Settings") { leave { Nav.go(Spot.SettingsPage) } }
+                Line(Icons.Outlined.Settings, "Ajustes") { leave { Nav.go(Spot.SettingsPage) } }
                 SignOut { leave { Account.signOut() } }
             } else {
                 Guest()
-                Line(Icons.AutoMirrored.Outlined.Login, "Sign in with Google") { leave { Nav.go(Spot.SignIn) } }
+                Line(Icons.AutoMirrored.Outlined.Login, "Iniciar sesión con Google") { leave { Nav.go(Spot.SignIn) } }
                 Yours { leave { Nav.go(Spot.TubeYou) } }
-                Line(Icons.Outlined.Settings, "Settings") { leave { Nav.go(Spot.SettingsPage) } }
+                Line(Icons.Outlined.Settings, "Ajustes") { leave { Nav.go(Spot.SettingsPage) } }
             }
         }
     }
@@ -86,12 +86,12 @@ private fun Yours(onPress: () -> Unit) { if (Nav.side == Side.Tube) Line(Icons.O
 @Composable
 private fun SignOut(onSure: () -> Unit) {
     var asking by remember { mutableStateOf(false) }
-    if (!asking) return Line(Icons.AutoMirrored.Outlined.Logout, "Sign out") { asking = true }
+    if (!asking) return Line(Icons.AutoMirrored.Outlined.Logout, "Cerrar sesión") { asking = true }
     Column(Modifier.fillMaxWidth().padding(24.dp, 12.dp)) {
         Text("Sign out of your Google account?", style = Type.Head)
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(8.dp, Alignment.End)) {
-            TextButton({ asking = false }, Modifier.heightIn(min = 48.dp)) { Text("Cancel", style = Type.Label) }
-            Button(onSure, Modifier.heightIn(min = 48.dp)) { Text("Sign out", style = Type.Label) }
+            TextButton({ asking = false }, Modifier.heightIn(min = 48.dp)) { Text("Cancelar", style = Type.Label) }
+            Button(onSure, Modifier.heightIn(min = 48.dp)) { Text("Cerrar sesión", style = Type.Label) }
         }
     }
 }

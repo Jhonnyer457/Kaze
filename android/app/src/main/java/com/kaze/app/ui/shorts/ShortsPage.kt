@@ -198,7 +198,7 @@ private fun Touch(now: Now, mine: Boolean, hold: Hold, onTwice: () -> Unit) {
             onPress = { try { tryAwaitRelease() } finally { if (hold.fast) { hold.fast = false; Play.speed(before) } } },
         ) { stopped = Play.now.value.playing; Play.toggle() }
     }
-    Box(Modifier.fillMaxSize().then(touch).semantics { onClick(if (now.playing) "Pause" else "Play") { Play.toggle(); true } }, Alignment.Center) {
+    Box(Modifier.fillMaxSize().then(touch).semantics { onClick(if (now.playing) "Pausar" else "Reproducir") { Play.toggle(); true } }, Alignment.Center) {
         AnimatedVisibility(mine && !now.playing && !now.waiting && now.trouble.isEmpty() && stopped && !hold.seeking, enter = fadeIn() + scaleIn(initialScale = 1.4f), exit = fadeOut()) {
             Box(Modifier.size(76.dp).background(Color.Black.copy(alpha = 0.45f), CircleShape), Alignment.Center) { Icon(Icons.Rounded.PlayArrow, null, Modifier.size(46.dp), Color.White) }
         }
@@ -249,12 +249,12 @@ private fun Buttons(item: Playing, held: WatchHeld, onTell: () -> Unit, onTalk: 
     val watch = held.watch
     Column(Modifier.width(66.dp).padding(bottom = 10.dp), Arrangement.spacedBy(11.dp), Alignment.CenterHorizontally) {
         if (watch != null) {
-            Liking(item, watch) { on, press -> SideButton(if (on) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp, watch.likes.takeIf { hasNumber(it) } ?: "Like", if (on) Ink.Bright else Color.White, press) }
-            SideButton(Icons.AutoMirrored.Rounded.Notes, "Description", onPress = onTell)
-            if (held.talk != null) SideButton(Icons.AutoMirrored.Rounded.Comment, "Comments", onPress = onTalk)
+            Liking(item, watch) { on, press -> SideButton(if (on) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp, watch.likes.takeIf { hasNumber(it) } ?: "Me gusta", if (on) Ink.Bright else Color.White, press) }
+            SideButton(Icons.AutoMirrored.Rounded.Notes, "Descripción", onPress = onTell)
+            if (held.talk != null) SideButton(Icons.AutoMirrored.Rounded.Comment, "Comentarios", onPress = onTalk)
         }
         if (watch != null) Saving(item.video.copy(title = item.title.ifEmpty { watch.video.title }, by = item.by.ifEmpty { watch.video.by }, byId = item.byId.ifEmpty { watch.video.byId })) { saved, press -> SideButton(saved.sign(), saved.words(), if (saved?.step == Step.Done) Ink.Bright else Color.White, press) }
-        SideButton(Icons.Rounded.Share, "Share") { share(context, item) }
+        SideButton(Icons.Rounded.Share, "Compartir") { share(context, item) }
     }
 }
 

@@ -90,7 +90,7 @@ private fun ChannelHead(id: String, head: Head, name: String) {
 private fun About(text: String) {
     var open by rememberSaveable { mutableStateOf(false) }
     Text(
-        text.trim(), Modifier.fillMaxWidth().clickable(onClickLabel = if (open) "Show less" else "Show all", role = Role.Button) { open = !open }.animateContentSize().padding(vertical = 4.dp),
+        text.trim(), Modifier.fillMaxWidth().clickable(onClickLabel = if (open) "Ver menos" else "Ver todo", role = Role.Button) { open = !open }.animateContentSize().padding(vertical = 4.dp),
         style = Type.Body, color = Ink.Dim, maxLines = if (open) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
     )
 }
@@ -189,8 +189,8 @@ private fun ListWords(id: String, title: String, videos: List<Video>, more: Bool
             Text(listOf(videosIn(videos.size, more), if (more && time.isNotEmpty()) "$time so far" else time).filter { it.isNotEmpty() }.joinToString(" • "), style = Type.Small)
         }
         if (videos.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button({ play(videos) }, Modifier.weight(1f), colors = ButtonDefaults.buttonColors(Ink.Text, Ink.Back)) { ListAction(Icons.Rounded.PlayArrow, "Play all") }
-            Button({ play(videos.shuffled()) }, Modifier.weight(1f), colors = ButtonDefaults.buttonColors(Ink.Chip, Ink.Text)) { ListAction(Icons.Rounded.Shuffle, "Shuffle") }
+            Button({ play(videos) }, Modifier.weight(1f), colors = ButtonDefaults.buttonColors(Ink.Text, Ink.Back)) { ListAction(Icons.Rounded.PlayArrow, "Reproducir todo") }
+            Button({ play(videos.shuffled()) }, Modifier.weight(1f), colors = ButtonDefaults.buttonColors(Ink.Chip, Ink.Text)) { ListAction(Icons.Rounded.Shuffle, "Aleatorio") }
         }
         if (videos.isNotEmpty() && id.isNotEmpty()) com.kaze.app.ui.saved.SaveListButton(id, title, videos, wait)
 }

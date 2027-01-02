@@ -67,7 +67,7 @@ private fun Shelves(feed: Feed<Card>?, state: LazyListState, pad: PaddingValues)
     val menu = songMenu()
 
     LazyColumn(Modifier.fillMaxSize(), state, pad) {
-        item("title", "title") { Text("Library", Modifier.padding(start = 16.dp, top = 12.dp, bottom = 8.dp).semantics { heading() }, style = Type.Huge) }
+        item("title", "title") { Text("Biblioteca", Modifier.padding(start = 16.dp, top = 12.dp, bottom = 8.dp).semantics { heading() }, style = Type.Huge) }
         if (kinds.size > 1) item("kinds", "kinds") {
             LazyRow(Modifier.padding(vertical = 6.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(kinds, { it.name }) { Chip(it.name, it == on) { picked = if (it == on) null else it } }
@@ -101,7 +101,7 @@ private fun Invite() {
     Column(Modifier.fillMaxWidth().padding(16.dp).background(Brush.linearGradient(listOf(Ink.Dried, Ink.Raised)), RoundedCornerShape(14.dp)).padding(18.dp)) {
         Text("Bring your own music", style = Type.Head)
         Text("Sign in to see your playlists, albums, artists and liked songs. Until then, songs you like and play are kept on this phone.", Modifier.padding(top = 4.dp, bottom = 12.dp), style = Type.Body, color = Ink.Dim)
-        Button({ Nav.go(Spot.SignIn) }, Modifier.heightIn(min = 48.dp)) { Text("Sign in", style = Type.Label) }
+        Button({ Nav.go(Spot.SignIn) }, Modifier.heightIn(min = 48.dp)) { Text("Iniciar sesión", style = Type.Label) }
     }
 }
 
@@ -115,7 +115,7 @@ private fun LikedRow(note: String) {
     Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).press("Open") { Nav.go(Spot.LikedSongs) }.padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
         LikedArt(56.dp)
         Column {
-            Text("Liked songs", style = Type.Label)
+            Text("Canciones que te gustan", style = Type.Label)
             if (note.isNotEmpty()) Text(note, style = Type.Small)
         }
     }
@@ -128,7 +128,7 @@ private fun DownloadsRow() {
     Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).press("Open") { Nav.open(Spot.Downloads) }.padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
         Box(Modifier.size(56.dp).background(Brush.linearGradient(listOf(Ink.Dried, Ink.Raised)), RoundedCornerShape(8.dp)), Alignment.Center) { Icon(Icons.Rounded.Download, null, Modifier.size(26.dp), Ink.Text) }
         Column {
-            Text("Downloads", style = Type.Label)
+            Text("Descargas", style = Type.Label)
             Text(if (n == 0) "Songs to play without internet" else if (n == 1) "1 song" else "$n songs", style = Type.Small)
         }
     }
@@ -138,6 +138,6 @@ private fun DownloadsRow() {
 private fun SettingsRow() {
     Row(Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 56.dp).press("Open") { Nav.go(Spot.SettingsPage) }.padding(horizontal = 16.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
         Box(Modifier.width(56.dp), Alignment.Center) { Icon(Icons.Rounded.Settings, null, Modifier.size(24.dp), Ink.Dim) }
-        Text("Settings", style = Type.Label)
+        Text("Ajustes", style = Type.Label)
     }
 }
