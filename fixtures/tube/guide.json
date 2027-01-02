@@ -1,0 +1,614 @@
+{
+ "items": [
+  {
+   "guideSectionRenderer": {
+    "items": [
+     {
+      "guideEntryRenderer": {
+       "formattedTitle": {
+        "simpleText": "Home"
+       },
+       "accessibility": {
+        "accessibilityData": {
+         "label": "Home"
+        }
+       },
+       "navigationEndpoint": {
+        "browseEndpoint": {
+         "browseId": "FEwhat_to_watch"
+        }
+       },
+       "icon": {
+        "iconType": "TAB_HOME"
+       },
+       "isPrimary": true
+      }
+     },
+     {
+      "guideCollapsibleSectionEntryRenderer": {
+       "headerEntry": {
+        "guideEntryRenderer": {
+         "formattedTitle": {
+          "simpleText": "You"
+         },
+         "accessibility": {
+          "accessibilityData": {
+           "label": "You"
+          }
+         },
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "FElibrary"
+          }
+         },
+         "icon": {
+          "iconType": "ACCOUNT_BOX"
+         }
+        }
+       },
+       "expanderIcon": {
+        "iconType": "EXPAND"
+       },
+       "collapserIcon": {
+        "iconType": "COLLAPSE"
+       },
+       "sectionItems": [
+        {
+         "guideEntryRenderer": {
+          "formattedTitle": {
+           "simpleText": "History"
+          },
+          "accessibility": {
+           "accessibilityData": {
+            "label": "History"
+           }
+          },
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "FEhistory"
+           }
+          },
+          "icon": {
+           "iconType": "WATCH_HISTORY"
+          }
+         }
+        },
+        {
+         "guideEntryRenderer": {
+          "formattedTitle": {
+           "simpleText": "Playlists"
+          },
+          "accessibility": {
+           "accessibilityData": {
+            "label": "Playlists"
+           }
+          },
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "FEplaylist_aggregation"
+           }
+          },
+          "icon": {
+           "iconType": "PLAYLISTS"
+          }
+         }
+        },
+        {
+         "guideEntryRenderer": {
+          "formattedTitle": {
+           "simpleText": "Watch later"
+          },
+          "accessibility": {
+           "accessibilityData": {
+            "label": "Watch later"
+           }
+          },
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "VLWL"
+           }
+          },
+          "icon": {
+           "iconType": "WATCH_LATER"
+          }
+         }
+        },
+        {
+         "guideCollapsibleEntryRenderer": {
+          "expanderItem": {
+           "guideEntryRenderer": {
+            "formattedTitle": {
+             "simpleText": "Show more"
+            },
+            "accessibility": {
+             "accessibilityData": {
+              "label": "Show more"
+             }
+            },
+            "icon": {
+             "iconType": "EXPAND"
+            }
+           }
+          },
+          "expandableItems": [
+           {
+            "guideEntryRenderer": {
+             "formattedTitle": {
+              "simpleText": "Liked videos"
+             },
+             "accessibility": {
+              "accessibilityData": {
+               "label": "Liked videos"
+              }
+             },
+             "navigationEndpoint": {
+              "browseEndpoint": {
+               "browseId": "VLLL"
+              }
+             },
+             "icon": {
+              "iconType": "LIKES_PLAYLIST"
+             }
+            }
+           },
+           {
+            "guideEntryRenderer": {
+             "formattedTitle": {
+              "simpleText": "Rainy evenings"
+             },
+             "accessibility": {
+              "accessibilityData": {
+               "label": "Rainy evenings"
+              }
+             },
+             "navigationEndpoint": {
+              "browseEndpoint": {
+               "browseId": "VLPLsample01"
+              }
+             },
+             "icon": {
+              "iconType": "PLAYLISTS"
+             }
+            }
+           }
+          ],
+          "collapserItem": {
+           "guideEntryRenderer": {
+            "formattedTitle": {
+             "simpleText": "Show fewer"
+            },
+            "accessibility": {
+             "accessibilityData": {
+              "label": "Show fewer"
+             }
+            },
+            "icon": {
+             "iconType": "COLLAPSE"
+            }
+           }
+          }
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "guideSubscriptionsSectionRenderer": {
+    "formattedTitle": {
+     "simpleText": "Subscriptions"
+    },
+    "sort": "CHANNEL_ACTIVITY",
+    "items": [
+     {
+      "guideEntryRenderer": {
+       "formattedTitle": {
+        "simpleText": "Harbor Films"
+       },
+       "accessibility": {
+        "accessibilityData": {
+         "label": "Harbor Films"
+        }
+       },
+       "navigationEndpoint": {
+        "browseEndpoint": {
+         "browseId": "UCsample00"
+        }
+       },
+       "thumbnail": {
+        "thumbnails": [
+         {
+          "url": "https://yt3.ggpht.com/sample-face-00=s88",
+          "width": 88,
+          "height": 88
+         }
+        ]
+       },
+       "presentationStyle": "GUIDE_ENTRY_PRESENTATION_STYLE_NONE",
+       "badges": {
+        "liveBroadcasting": false
+       }
+      }
+     },
+     {
+      "guideEntryRenderer": {
+       "formattedTitle": {
+        "simpleText": "Slow Kitchen"
+       },
+       "accessibility": {
+        "accessibilityData": {
+         "label": "Slow Kitchen"
+        }
+       },
+       "navigationEndpoint": {
+        "browseEndpoint": {
+         "browseId": "UCsample01"
+        }
+       },
+       "thumbnail": {
+        "thumbnails": [
+         {
+          "url": "https://yt3.ggpht.com/sample-face-01=s88",
+          "width": 88,
+          "height": 88
+         }
+        ]
+       },
+       "presentationStyle": "GUIDE_ENTRY_PRESENTATION_STYLE_NONE",
+       "badges": {
+        "liveBroadcasting": false
+       }
+      }
+     },
+     {
+      "guideEntryRenderer": {
+       "formattedTitle": {
+        "simpleText": "Paper Planets"
+       },
+       "accessibility": {
+        "accessibilityData": {
+         "label": "Paper Planets"
+        }
+       },
+       "navigationEndpoint": {
+        "browseEndpoint": {
+         "browseId": "UCsample02"
+        }
+       },
+       "thumbnail": {
+        "thumbnails": [
+         {
+          "url": "https://yt3.ggpht.com/sample-face-02=s88",
+          "width": 88,
+          "height": 88
+         }
+        ]
+       },
+       "presentationStyle": "GUIDE_ENTRY_PRESENTATION_STYLE_NONE",
+       "badges": {
+        "liveBroadcasting": false
+       }
+      }
+     },
+     {
+      "guideEntryRenderer": {
+       "formattedTitle": {
+        "simpleText": "Night Trains"
+       },
+       "accessibility": {
+        "accessibilityData": {
+         "label": "Night Trains"
+        }
+       },
+       "navigationEndpoint": {
+        "browseEndpoint": {
+         "browseId": "UCsample03"
+        }
+       },
+       "thumbnail": {
+        "thumbnails": [
+         {
+          "url": "https://yt3.ggpht.com/sample-face-03=s88",
+          "width": 88,
+          "height": 88
+         }
+        ]
+       },
+       "presentationStyle": "GUIDE_ENTRY_PRESENTATION_STYLE_NONE",
+       "badges": {
+        "liveBroadcasting": false
+       }
+      }
+     },
+     {
+      "guideEntryRenderer": {
+       "formattedTitle": {
+        "simpleText": "Little Engines"
+       },
+       "accessibility": {
+        "accessibilityData": {
+         "label": "Little Engines"
+        }
+       },
+       "navigationEndpoint": {
+        "browseEndpoint": {
+         "browseId": "UCsample04"
+        }
+       },
+       "thumbnail": {
+        "thumbnails": [
+         {
+          "url": "https://yt3.ggpht.com/sample-face-04=s88",
+          "width": 88,
+          "height": 88
+         }
+        ]
+       },
+       "presentationStyle": "GUIDE_ENTRY_PRESENTATION_STYLE_NONE",
+       "badges": {
+        "liveBroadcasting": false
+       }
+      }
+     },
+     {
+      "guideEntryRenderer": {
+       "formattedTitle": {
+        "simpleText": "Quiet Rivers"
+       },
+       "accessibility": {
+        "accessibilityData": {
+         "label": "Quiet Rivers"
+        }
+       },
+       "navigationEndpoint": {
+        "browseEndpoint": {
+         "browseId": "UCsample05"
+        }
+       },
+       "thumbnail": {
+        "thumbnails": [
+         {
+          "url": "https://yt3.ggpht.com/sample-face-05=s88",
+          "width": 88,
+          "height": 88
+         }
+        ]
+       },
+       "presentationStyle": "GUIDE_ENTRY_PRESENTATION_STYLE_NONE",
+       "badges": {
+        "liveBroadcasting": false
+       }
+      }
+     },
+     {
+      "guideEntryRenderer": {
+       "formattedTitle": {
+        "simpleText": "Glass Garden"
+       },
+       "accessibility": {
+        "accessibilityData": {
+         "label": "Glass Garden"
+        }
+       },
+       "navigationEndpoint": {
+        "browseEndpoint": {
+         "browseId": "UCsample06"
+        }
+       },
+       "thumbnail": {
+        "thumbnails": [
+         {
+          "url": "https://yt3.ggpht.com/sample-face-06=s88",
+          "width": 88,
+          "height": 88
+         }
+        ]
+       },
+       "presentationStyle": "GUIDE_ENTRY_PRESENTATION_STYLE_NONE",
+       "badges": {
+        "liveBroadcasting": false
+       }
+      }
+     },
+     {
+      "guideCollapsibleEntryRenderer": {
+       "expanderItem": {
+        "guideEntryRenderer": {
+         "formattedTitle": {
+          "simpleText": "Show 3 more"
+         },
+         "accessibility": {
+          "accessibilityData": {
+           "label": "Show 3 more"
+          }
+         },
+         "icon": {
+          "iconType": "EXPAND"
+         }
+        }
+       },
+       "expandableItems": [
+        {
+         "guideEntryRenderer": {
+          "formattedTitle": {
+           "simpleText": "Old Maps"
+          },
+          "accessibility": {
+           "accessibilityData": {
+            "label": "Old Maps"
+           }
+          },
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "UCsample07"
+           }
+          },
+          "thumbnail": {
+           "thumbnails": [
+            {
+             "url": "https://yt3.ggpht.com/sample-face-07=s88",
+             "width": 88,
+             "height": 88
+            }
+           ]
+          },
+          "presentationStyle": "GUIDE_ENTRY_PRESENTATION_STYLE_NONE",
+          "badges": {
+           "liveBroadcasting": false
+          }
+         }
+        },
+        {
+         "guideEntryRenderer": {
+          "formattedTitle": {
+           "simpleText": "Tin Radio"
+          },
+          "accessibility": {
+           "accessibilityData": {
+            "label": "Tin Radio"
+           }
+          },
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "UCsample08"
+           }
+          },
+          "thumbnail": {
+           "thumbnails": [
+            {
+             "url": "https://yt3.ggpht.com/sample-face-08=s88",
+             "width": 88,
+             "height": 88
+            }
+           ]
+          },
+          "presentationStyle": "GUIDE_ENTRY_PRESENTATION_STYLE_NONE",
+          "badges": {
+           "liveBroadcasting": false
+          }
+         }
+        },
+        {
+         "guideEntryRenderer": {
+          "formattedTitle": {
+           "simpleText": "Winter Bikes"
+          },
+          "accessibility": {
+           "accessibilityData": {
+            "label": "Winter Bikes"
+           }
+          },
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "UCsample09"
+           }
+          },
+          "thumbnail": {
+           "thumbnails": [
+            {
+             "url": "https://yt3.ggpht.com/sample-face-09=s88",
+             "width": 88,
+             "height": 88
+            }
+           ]
+          },
+          "presentationStyle": "GUIDE_ENTRY_PRESENTATION_STYLE_NONE",
+          "badges": {
+           "liveBroadcasting": false
+          }
+         }
+        },
+        {
+         "guideEntryRenderer": {
+          "formattedTitle": {
+           "simpleText": "All subscriptions"
+          },
+          "accessibility": {
+           "accessibilityData": {
+            "label": "All subscriptions"
+           }
+          },
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "FEchannels"
+           }
+          },
+          "icon": {
+           "iconType": "VIEW_LIST"
+          }
+         }
+        }
+       ],
+       "collapserItem": {
+        "guideEntryRenderer": {
+         "formattedTitle": {
+          "simpleText": "Show fewer"
+         },
+         "accessibility": {
+          "accessibilityData": {
+           "label": "Show fewer"
+          }
+         },
+         "icon": {
+          "iconType": "COLLAPSE"
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "guideSectionRenderer": {
+    "formattedTitle": {
+     "simpleText": "Explore"
+    },
+    "items": [
+     {
+      "guideEntryRenderer": {
+       "formattedTitle": {
+        "simpleText": "Music"
+       },
+       "accessibility": {
+        "accessibilityData": {
+         "label": "Music"
+        }
+       },
+       "navigationEndpoint": {
+        "browseEndpoint": {
+         "browseId": "UC-9-kyTW8ZkZNDHQJ6FgpwQ"
+        }
+       },
+       "icon": {
+        "iconType": "MUSIC"
+       }
+      }
+     },
+     {
+      "guideEntryRenderer": {
+       "formattedTitle": {
+        "simpleText": "Gaming"
+       },
+       "accessibility": {
+        "accessibilityData": {
+         "label": "Gaming"
+        }
+       },
+       "navigationEndpoint": {
+        "browseEndpoint": {
+         "browseId": "UCOpNcN46UbXVtpKMrmU4Abg"
+        }
+       },
+       "icon": {
+        "iconType": "GAMING_LOGO"
+       }
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

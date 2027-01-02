@@ -1,0 +1,8 @@
+namespace droid
+
+test "an ask keeps its defaults and names its account" {
+    let a = (try std.json.decode<Ask>("{\"op\":\"home\",\"cookie\":\"SAPISID=k; a=b\",\"page_id\":\"7\"}")).ok() ?? Ask {}
+    assert(a.op == "home" && a.tallest == 1080 && !a.on)
+    assert(a.account().signed_in() && a.account().page_id == "7")
+    assert(!Ask {}.account().signed_in())
+}

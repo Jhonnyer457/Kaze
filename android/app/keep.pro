@@ -1,0 +1,1 @@
+-keepclasseswithmembernames class com.kaze.app.engine.Native { native <methods>; }

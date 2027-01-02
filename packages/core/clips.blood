@@ -1,0 +1,121 @@
+namespace core
+
+priv const CLIPS_KEPT: u64 = 256
+priv const TAIL_MS: u64 = 3000
+
+@derive(Eq)
+pub struct Clips {
+    pub on: bool = false
+    pub known: Map<str, str> = Map.new()
+    pub asked: Vec<str> = []
+}
+
+pub fn State.sound_of(s: State, id: str) -> str {
+    if !s.clips.on || s.tube.on { return id.clone() }
+    let clip = s.clips.known.lookup(id) ?? ""
+    if clip.is_empty() { id.clone() } else { clip }
+}
+
+pub fn State.sound_id(s: State) -> str { s.sound_of(s.now_id()) }
+
+pub fn State.clip_id(s: State) -> str {
+    if s.tube.on { return s.now_id() }
+    if s.clips.on { s.clips.known.lookup(s.now_id()) ?? "" } else { "" }
+}
+
+pub fn State.has_no_clip(s: State) -> bool { !s.tube.on && s.clips.on && s.clips.known.lookup(s.now_id()) == .Some("") }
+
+fn seek_clip(mut s: State, idx: u32) {
+    if !s.clips.on || s.tube.on { return }
+    let .Some(t) = s.lib.tracks.get_view(idx.to_u64()) else { return }
+    if t.id.is_empty() || s.clips.known.contains(t.id) || s.clips.asked.contains(t.id) { return }
+    let track = t.to_owned()
+    s.clips.asked.push(track.id.clone())
+    s.asks.push(.FindClip { track })
+}
+
+priv fn Clips.oldest(c: Clips) -> str {
+    for id in c.known.keys_view() { return id.clone() }
+    ""
+}
+
+priv fn Clips.keep(mut c: Clips, song: str, clip: str) {
+    let _ = c.known.shift_remove(song)
+    if c.known.len() >= CLIPS_KEPT {
+        let first = c.oldest()
+        let _ = c.known.shift_remove(first)
+    }
+    c.known.insert(song.clone(), clip.clone())
+}
+
+priv fn Clips.settle(mut c: Clips, song: str) { c.asked = [x.clone() for x in c.asked if x != song] }
+
+priv fn State.is_past_song(s: State) -> bool {
+    let .Some(t) = s.current_track() else { return false }
+    t.duration_ms > 0 && s.play.pos_ms + TAIL_MS >= t.duration_ms
+}
+
+priv fn change_sound(mut s: State, was: str) {
+    let .Some(idx) = s.play.track else { return }
+    if s.sound_id() == was { return }
+    if s.clip_id().is_empty() && s.is_past_song() { s.play.pos_ms = 0 }
+    s.play.retried = false
+    apply_sound(mut s, idx)
+}
+
+priv fn apply_sound(mut s: State, idx: u32) {
+    match s.play.status {
+        .Playing | .Loading => find_sound(mut s, idx, s.sound_id())
+        .Paused => rest_take(mut s)
+        _ => {}
+    }
+}
+
+priv fn rest_take(mut s: State) {
+    begin_take(mut s)
+    s.play.asked = false
+    s.play.status = .Stopped
+    s.orders.push(.Stop)
+}
+
+priv fn set_clips(mut s: State, on: bool) {
+    if s.clips.on == on { return }
+    let was = s.sound_id()
+    s.clips.on = on
+    change_sound(mut s, was)
+    if s.play.track is .Some(idx) { seek_clip(mut s, idx) }
+    prefetch_upcoming(mut s)
+}
+
+priv fn on_clip_found(mut s: State, song: str, clip: str) {
+    let was = s.sound_id()
+    s.clips.settle(song)
+    s.clips.keep(song, clip)
+    change_sound(mut s, was)
+    prefetch_upcoming(mut s)
+}
+
+priv fn on_clip_failed(mut s: State, song: str) {
+    s.clips.settle(song)
+    if song != s.now_id() || !s.clips.on { return }
+    s.toast = "The video could not be looked up. Try again"
+    set_clips(mut s, false)
+}
+
+fn lose_clip(mut s: State) -> bool {
+    if s.sound_id() == s.now_id() { return false }
+    on_clip_found(mut s, s.now_id(), "")
+    true
+}
+
+fn is_clip_msg(msg: Msg) -> bool { msg is .ShowClips(_) | .ClipFound { .. } | .ClipFailed(_) | .ClipLost }
+
+fn on_clip(mut s: State, move msg: Msg) {
+    match move msg {
+        .ShowClips(on) => set_clips(mut s, on)
+        .ClipFound { song, clip } => on_clip_found(mut s, song, clip)
+        .ClipFailed(song) => on_clip_failed(mut s, song)
+        .ClipLost => { let _ = lose_clip(mut s) }
+        _ => {}
+    }
+}

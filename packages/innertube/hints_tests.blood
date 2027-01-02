@@ -1,0 +1,11 @@
+namespace innertube
+
+test "suggestions are read from youtube's answer and a broken answer gives none" {
+    assert parse_hints(std.bytes.of_str("[\"har\",[\"harbor\",\"harry \\u0026 co\",\"\"],[],{}]").view_of()) == ["harbor", "harry & co"]
+    assert parse_hints(std.bytes.of_str("<html>").view_of()).is_empty()
+    assert parse_hints(std.bytes.of_str("[\"har\"]").view_of()).is_empty()
+}
+
+test "the words are escaped in the address" {
+    assert hint_url("a b&c=é").ends_with("&q=a%20b%26c%3D%C3%A9")
+}

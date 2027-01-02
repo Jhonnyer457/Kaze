@@ -1,0 +1,115 @@
+namespace innertube
+
+priv const PHONE_CLIENT_UA: str = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"
+priv const CAPTION_PLACE: str = "https://www.youtube.com/api/timedtext?"
+priv const CAPTION_PART: str = "the captions"
+
+@derive(Eq, std.Json)
+pub struct CaptionTrack {
+    pub name: str = ""
+    pub lang: str = ""
+    pub made: bool = false
+    pub url: str = ""
+}
+
+@derive(Eq, std.Json)
+pub struct Cue { pub at_ms: u64 = 0, pub end_ms: u64 = 0, pub text: str = "" }
+
+@derive(std.Json)
+priv struct CaptionClient {
+    clientName: str = "IOS"
+    clientVersion: str = "20.10.4"
+    deviceMake: str = "Apple"
+    deviceModel: str = "iPhone16,2"
+    osName: str = "iPhone"
+    osVersion: str = "18.3.2.22D82"
+    hl: str = "en"
+    gl: str = "US"
+}
+
+@derive(std.Json)
+priv struct CaptionContext { client: CaptionClient = CaptionClient {} }
+
+@derive(std.Json)
+priv struct CaptionBody {
+    context: CaptionContext = CaptionContext {}
+    videoId: str
+}
+
+priv fn read_caption_track(c: std.json.Cursor) -> CaptionTrack {
+    let lang = read_str(c, "languageCode")
+    let name = if opt_obj(c, "name") is .Some(at) { join_runs(at) } else { "" }
+    CaptionTrack { name: if name.is_empty() { lang.clone() } else { name }, lang, made: read_str(c, "kind") == "asr", url: read_str(c, "baseUrl") }
+}
+
+pub fn parse_caption_tracks(raw: [u8]) -> Option<Vec<CaptionTrack>> {
+    let .Some(root) = document(raw) else { return .None }
+    if !has_any(root, ["playabilityStatus", "captions"]) { return .None }
+    let out: Vec<CaptionTrack> = []
+    let .Some(list) = reach_in(root, "captions.playerCaptionsTracklistRenderer.captionTracks") else { return .Some(out) }
+    let cur = list
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(el) {
+        let track = read_caption_track(el)
+        if track.url.starts_with(CAPTION_PLACE) { out.push(track) }
+    }
+    .Some(out)
+}
+
+priv fn read_cue(c: std.json.Cursor) -> Option<Cue> {
+    let .Some(segs) = opt_list(c, "segs") else { return .None }
+    let out = std.bytes.Bytes.new()
+    let cur = segs
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(seg) { out.push_str(read_str(seg, "utf8")) }
+    let text = ((try out.to_str()).ok() ?? "").trim()
+    if text.is_empty() { return .None }
+    let at_ms = read_u64(c, "tStartMs")
+    .Some(Cue { at_ms, end_ms: at_ms + read_u64(c, "dDurationMs"), text })
+}
+
+priv fn end_before_next(mut cues: Vec<Cue>) {
+    for i in 1..cues.len() {
+        let next = cues[i].at_ms
+        if cues[i - 1].end_ms > next && next > cues[i - 1].at_ms { cues[i - 1].end_ms = next }
+    }
+}
+
+pub fn parse_cues(raw: [u8]) -> Option<Vec<Cue>> {
+    let .Some(root) = document(raw) else { return .None }
+    let .Some(events) = opt_list(root, "events") else { return .None }
+    let out: Vec<Cue> = []
+    let cur = events
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(el) {
+        if read_cue(el) is .Some(cue) { out.push(cue) }
+    }
+    end_before_next(mut out)
+    .Some(out)
+}
+
+pub fn fetch_caption_tracks(video_id: str) -> Vec<CaptionTrack> needs { http.Client } fails { Error } {
+    let url = "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false&fields=captions,playabilityStatus.status"
+    let raw = post_json(PostSpec { url, body: std.json.encode(CaptionBody { videoId: video_id.clone() }), ua: PHONE_CLIENT_UA })?
+    let .Some(tracks) = parse_caption_tracks(raw.view_of()) else { fail change_in(CAPTION_PART) }
+    tracks
+}
+
+priv fn build_cue_get(url: str) -> http.ClientRequest fails { http.InvalidHeader } {
+    http.ClientRequest.get("$url&fmt=json3")
+        .with_header("User-Agent", PHONE_CLIENT_UA)?
+        .with_timeout(http.ClientTimeout { total_ms: 15_000 })
+        .with_max_response_bytes(4 * 1024 * 1024)
+}
+
+priv fn get_cues(url: str) -> Vec<u8> needs { http.Client } fails { Error } {
+    if !url.starts_with(CAPTION_PLACE) { fail change_in(CAPTION_PART) }
+    let req = try { build_cue_get(url)? } catch { _ => fail Error.Http { detail: "invalid header" } }
+    match try { http.Client.execute(req)?.filter_status_ok()? } {
+        .Ok(resp) => resp.body
+        .Err(e) => fail fault_of(e)
+    }
+}
+
+pub fn fetch_cues(url: str) -> Vec<Cue> needs { http.Client } fails { Error } {
+    let raw = get_cues(url)?
+    let .Some(cues) = parse_cues(raw.view_of()) else { fail change_in(CAPTION_PART) }
+    cues
+}

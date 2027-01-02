@@ -1,0 +1,11 @@
+Package {
+    name: "droid"
+    version: "0.1.0"
+    ffi: Ffi { symbols: ["bt_ask"] }
+    deps: [
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "tls", source: .Blood, caps: [.Fs] }
+        Dep { name: "core" }
+        Dep { name: "innertube", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler], allow_ffi: true }
+    ]
+}

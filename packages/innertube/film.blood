@@ -1,0 +1,140 @@
+namespace innertube
+
+@derive(Eq, std.Json)
+pub struct Film {
+    pub picture: core.StreamInfo = core.StreamInfo {}
+    pub sound: core.StreamInfo = core.StreamInfo {}
+    pub width: u64 = 0
+    pub height: u64 = 0
+    pub fps: u64 = 0
+    pub heights: Vec<u64> = []
+    pub live: str = ""
+    pub ended: bool = false
+}
+
+pub fn Film.is_live(f: Film) -> bool { !f.live.is_empty() || f.picture.air.on() }
+
+priv const CODECS: [(str, u64); 3] = [("avc1", 2), ("vp9", 1), ("vp09.00", 1)]
+priv const FPS_ROOM: u64 = 1000
+
+priv fn codec_score(mime: str) -> u64 {
+    if !mime.starts_with("video/") { return 0 }
+    for (name, score) in CODECS { if mime.contains("\"$name") && !mime.contains("vp9.2") { return score } }
+    0
+}
+
+priv fn playable_side(f: std.json.Cursor) -> u64 {
+    let mime = read_str(f, "mimeType")
+    if codec_score(mime) == 0 || (air_of(f).on() && !is_airable(mime)) || read_str(f, "url").is_empty() { return 0 }
+    std.num.min(read_u64(f, "width"), read_u64(f, "height"))
+}
+
+priv fn heights_of(formats: std.json.Cursor) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let cur = formats
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(f) {
+        let side = playable_side(f)
+        if side > 0 && !out.contains(side) { out.push(side) }
+    }
+    out.sort_by_key({ side => std.u64.MAX - side })
+    out
+}
+
+pub fn offered_heights(raw: [u8]) -> Vec<u64> { if player_formats(raw) is .Some((formats, _)) { heights_of(formats) } else { [] } }
+
+priv fn score_picture(f: std.json.Cursor, tallest: u64) -> u64 {
+    let codec = codec_score(read_str(f, "mimeType"))
+    let side = playable_side(f)
+    if side == 0 || side > tallest { return 0 }
+    (side * FPS_ROOM + std.num.min(read_u64(f, "fps"), FPS_ROOM - 1)) * 4 + codec
+}
+
+priv fn film_of(f: std.json.Cursor, ua: str, expires_s: u64) -> Film {
+    let picture = core.StreamInfo {
+        url: read_str(f, "url"), user_agent: ua.clone(), mime: read_str(f, "mimeType"), bitrate: read_u64(f, "bitrate"),
+        duration_ms: read_u64(f, "approxDurationMs"), expires_at_s: expires_s, air: air_of(f),
+    }
+    Film { picture, width: read_u64(f, "width"), height: read_u64(f, "height"), fps: read_u64(f, "fps") }
+}
+
+priv fn pick_picture(formats: std.json.Cursor, ua: str, expires_s: u64, tallest: u64) -> Option<Film> {
+    let best_score: u64 = 0
+    let best: Option<Film> = .None
+    let cur = formats
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(f) {
+        let score = score_picture(f, tallest)
+        if score > best_score {
+            best_score = score
+            best = .Some(film_of(f, ua, expires_s))
+        }
+    }
+    best
+}
+
+priv fn live_list(raw: [u8]) -> str {
+    let root = std.json.Cursor.new(raw)
+    let .Some(about) = opt_obj(root, "videoDetails") else { return "" }
+    if read_flag(about, "isLive") { text_in(root, "streamingData", "hlsManifestUrl") } else { "" }
+}
+
+pub fn parse_film(raw: [u8], ua: str, tallest: u64) -> Option<Film> {
+    let .Some((formats, expires_s)) = player_formats(raw) else { return .None }
+    let .Some(film) = pick_picture(formats, ua, expires_s, tallest) else { return .None }
+    film.heights = heights_of(formats)
+    film.sound = parse_player(raw, ua) ?? core.StreamInfo {}
+    film.live = live_list(raw)
+    film.ended = has_just_ended(raw, film.picture.url)
+    film.picture.air.over = film.ended
+    film.picture.air = settle_air(raw, film.picture.air)
+    .Some(move film)
+}
+
+fn read_film(raw: [u8], tallest: u64) -> Film fails { Error } {
+    let heights = offered_heights(raw)
+    let least = if heights.is_empty() { 0 } else { heights[heights.len() - 1] }
+    if parse_film(raw, PLAYER_UA, std.num.max(tallest, least)) is .Some(film) { return film }
+    let _ = read_player(raw)?
+    fail Error.Unplayable { detail: "no direct video format" }
+}
+
+priv fn ask_film(guest: str, video_id: str, tallest: u64) -> Film needs { http.Client, SixLine } fails { Error } {
+    let body = player_body(guest, video_id)
+    let raw = post_json(PostSpec { url: "https://$PLAYER_HOST$PLAYER_PATH", body: body.clone(), ua: PLAYER_UA })?
+    match try read_film(raw.view_of(), tallest) {
+        .Ok(film) => film.clone()
+        .Err(.Refused) => {
+            let again = SixLine.post(PLAYER_HOST, PLAYER_PATH, PLAYER_UA, body)?
+            read_film(again.view_of(), tallest)?
+        }
+        .Err(e) => fail e.clone()
+    }
+}
+
+priv fn film_as_guest(mut guest: str, video_id: str, tallest: u64) -> Film needs { http.Client, SixLine } fails { Error } {
+    if guest.is_empty() { guest = fetch_guest()? }
+    if guest.is_empty() { fail Error.Http { detail: "no guest session" } }
+    let film = ask_film(guest, video_id, tallest)?
+    if film.is_live() || film.ended { return film }
+    let heard = film.sound.url.is_empty() || serves_whole(film.sound)
+    if !heard || !serves_whole(film.picture) { fail Error.Http { detail: "stream refused" } }
+    film
+}
+
+pub fn glimpse_film(guest: str, video_id: str, tallest: u64) -> Film needs { http.Client, SixLine } fails { Error } {
+    if guest.is_empty() { fail Error.Http { detail: "no guest session" } }
+    ask_film(guest, video_id, tallest)?
+}
+
+pub fn resolve_film(mut guest: str, video_id: str, tallest: u64) -> Film needs { http.Client, SixLine, std.tasks.Tasks } fails { Error } {
+    let last = Error.Unplayable { detail: "not asked" }
+    for tried in 0u64..GUESTS_MOST {
+        catch_breath(tried)
+        match try film_as_guest(mut guest, video_id, tallest) {
+            .Ok(film) => return film
+            .Err(e) => last = e
+        }
+        if last is .TimedOut | .Cancelled | .Refused | .Account { .. } { break }
+        if !(last is .Offline { .. }) { guest = "" }
+    }
+    fail last
+}

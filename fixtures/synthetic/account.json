@@ -1,0 +1,64 @@
+{
+ "about": "Synthetic account response shapes, written by hand for tests. Not recorded from YouTube Music.",
+ "mixed": {
+  "actions": [
+   {
+    "futureAction": {}
+   },
+   {
+    "openPopupAction": {
+     "popup": {
+      "multiPageMenuRenderer": {
+       "header": {
+        "activeAccountHeaderRenderer": {
+         "accountName": {
+          "simpleText": "Sample Listener"
+         },
+         "channelHandle": 3,
+         "accountPhoto": {
+          "thumbnails": [
+           3,
+           {
+            "url": "https://example.invalid/photo"
+           }
+          ]
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  ]
+ },
+ "renamed": {
+  "actions": [
+   {
+    "openPopupAction": {
+     "popup": {
+      "multiPageMenuRenderer": {
+       "header": {
+        "futureHeader": {}
+       }
+      }
+     }
+    }
+   }
+  ]
+ },
+ "signed_out": {
+  "responseContext": {
+   "serviceTrackingParams": [
+    {
+     "params": [
+      {
+       "key": "logged_in",
+       "value": "0"
+      }
+     ]
+    }
+   ]
+  },
+  "actions": []
+ }
+}

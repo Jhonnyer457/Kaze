@@ -1,0 +1,117 @@
+namespace innertube
+
+@derive(std.Json)
+pub struct SongPage {
+    pub tracks: Vec<core.Track> = []
+    pub next: str = ""
+    pub cut: bool = false
+}
+
+priv fn says_signed_out(service: std.json.Cursor) -> bool {
+    let .Some(cur) = opt_obj(service, "params") else { return false }
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(p) {
+        if read_str(p, "key") == "logged_in" { return read_str(p, "value") == "0" }
+    }
+    false
+}
+
+fn is_signed_out(root: std.json.Cursor) -> bool {
+    let .Some(rc) = opt_obj(root, "responseContext") else { return false }
+    let .Some(cur) = opt_obj(rc, "serviceTrackingParams") else { return false }
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(service) {
+        if says_signed_out(service) { return true }
+    }
+    false
+}
+
+priv fn more_rows(root: std.json.Cursor) -> Option<std.json.Cursor> {
+    let .Some(actions) = opt_list(root, "onResponseReceivedActions") else { return .None }
+    let .Some(append) = first_in(actions, "appendContinuationItemsAction") else { return .None }
+    opt_list(append, "continuationItems")
+}
+
+priv fn is_bare(c: std.json.Cursor) -> bool {
+    let cur = c
+    (try cur.next_field()).ok() is .Some(.None)
+}
+
+priv fn shelf_rows(shelf: std.json.Cursor) -> Option<Option<std.json.Cursor>> {
+    if !has_any(shelf, ["contents"]) { return .Some(.None) }
+    let .Some(rows) = opt_list(shelf, "contents") else { return .None }
+    .Some(.Some(rows))
+}
+
+priv fn first_rows(contents: std.json.Cursor) -> Option<Option<std.json.Cursor>> {
+    if is_bare(contents) { return .Some(.None) }
+    let .Some(list) = reach_in(contents, "twoColumnBrowseResultsRenderer.secondaryContents.sectionListRenderer") else { return .None }
+    let .Some(sections) = opt_list(list, "contents") else { return .None }
+    if first_in(sections, "musicPlaylistShelfRenderer") is .Some(shelf) { return shelf_rows(shelf) }
+    if only_notes(sections) { .Some(.None) } else { .None }
+}
+
+priv fn song_rows(root: std.json.Cursor) -> Option<Option<std.json.Cursor>> {
+    if more_rows(root) is .Some(rows) { return .Some(.Some(rows)) }
+    if opt_obj(root, "contents") is .Some(contents) { return first_rows(contents) }
+    .None
+}
+
+priv fn fixed_clock(item: std.json.Cursor) -> u64 {
+    let .Some(cols) = opt_obj(item, "fixedColumns") else { return 0 }
+    let .Some(col) = (try cols.index(0)).ok() else { return 0 }
+    let .Some(r) = opt_obj(col, "musicResponsiveListItemFixedColumnRenderer") else { return 0 }
+    let .Some(text) = opt_obj(r, "text") else { return 0 }
+    core.parse_duration_ms(join_runs(text))
+}
+
+fn parse_liked_row(item: std.json.Cursor) -> Option<core.Track> {
+    let .Some(t) = parse_responsive_item(item) else { return .None }
+    let .Some(cols) = opt_obj(item, "flexColumns") else { return .None }
+    if t.album.is_empty() { t.album = flex_col_text(cols, 2) }
+    if t.duration_ms == 0 { t.duration_ms = fixed_clock(item) }
+    .Some(move t)
+}
+
+priv fn next_page(more: std.json.Cursor) -> str {
+    let .Some(ep) = opt_obj(more, "continuationEndpoint") else { return "" }
+    let .Some(command) = opt_obj(ep, "continuationCommand") else { return "" }
+    read_str(command, "token")
+}
+
+priv fn read_song(el: std.json.Cursor) -> Option<core.Track> {
+    let .Some(item) = opt_obj(el, "musicResponsiveListItemRenderer") else { return .None }
+    parse_liked_row(item)
+}
+
+priv fn read_row(el: std.json.Cursor, mut page: SongPage) -> bool {
+    if opt_obj(el, "continuationItemRenderer") is .Some(more) {
+        page.next = next_page(more)
+        page.cut = page.next.is_empty()
+        return !page.cut
+    }
+    let .Some(t) = read_song(el) else { return is_idle_row(el) }
+    page.tracks.push(move t)
+    true
+}
+
+pub fn parse_likes(raw: [u8]) -> Option<SongPage> {
+    if is_signed_out(std.json.Cursor.new(raw)) { return .None }
+    let .Some(page) = parse_songs(raw) else { return .None }
+    if page.cut { .None } else { .Some(move page) }
+}
+
+priv fn read_rows(rows: std.json.Cursor) -> Option<SongPage> {
+    let page = SongPage {}
+    let odd = false
+    let cur = rows
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(el) {
+        if !read_row(el, mut page) { odd = true }
+    }
+    if odd && page.tracks.is_empty() { .None } else { .Some(move page) }
+}
+
+pub fn parse_songs(raw: [u8]) -> Option<SongPage> {
+    let .Some(root) = document(raw) else { return .None }
+    if opt_obj(root, "responseContext") is .None { return .None }
+    let .Some(rows) = song_rows(root) else { return .None }
+    if rows is .Some(cur) { read_rows(cur) } else { .Some(SongPage {}) }
+}

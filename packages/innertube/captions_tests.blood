@@ -1,0 +1,46 @@
+namespace innertube
+
+priv fn caption_sample(name: str) -> Vec<u8> needs { std.sys.Fs } { (try std.sys.Fs.read("fixtures/tube/$name.json")).ok() ?? [] }
+
+test "caption languages are listed and links to other places are left out" {
+    provide { std.sys.Host } {
+        let tracks = parse_caption_tracks(caption_sample("tracks").view_of()) ?? []
+        assert [t.lang.clone() for t in tracks] == ["en", "en", "de", "ja"]
+        assert !tracks[0].made && tracks[1].made && tracks[2].name == "German"
+    }
+}
+
+test "a video without captions gives an empty list and an odd answer is refused" {
+    let none = parse_caption_tracks(std.bytes.of_str("{\"playabilityStatus\":{\"status\":\"OK\"}}").view_of())
+    assert none is .Some(list) && list.is_empty()
+    assert parse_caption_tracks(std.bytes.of_str("<html>").view_of()) is .None
+    assert parse_cues(std.bytes.of_str("").view_of()) is .None
+    assert parse_cues(std.bytes.of_str("<timedtext/>").view_of()) is .None
+}
+
+test "caption lines join their pieces and end where the next begins" {
+    provide { std.sys.Host } {
+        let cues = parse_cues(caption_sample("cues").view_of()) ?? []
+        assert cues.len() == 3
+        assert cues[0] == Cue { at_ms: 1000, end_ms: 3500, text: "The harbor wakes before the town does" }
+        assert cues[1].text.contains("\n") && cues[1].end_ms == 7500 && cues[2].at_ms == 12_000
+    }
+}
+
+test "comments carry their pin, their maker, their heart and the way to replies" {
+    provide { std.sys.Host } {
+        let talk = parse_tube_talk(caption_sample("talk").view_of()) ?? TubeTalk {}
+        assert talk.count == "2,464 Comments" && [x.name.clone() for x in talk.orders] == ["Top", "Newest"]
+        assert talk.orders[0].on && !talk.orders[1].on && talk.orders[1].token == "new-token"
+        let first = talk.remarks[0]
+        assert first.pinned == "Pinned by @harborfilms" && first.maker && first.thread == "replies-1" && first.replies == "38" && !first.loved
+        assert talk.remarks[1].loved && talk.remarks[2].thread.is_empty() && talk.remarks[2].pinned.is_empty()
+    }
+}
+
+test "replies are read like comments with the way to more of them" {
+    provide { std.sys.Host } {
+        let talk = parse_tube_talk(caption_sample("replies").view_of()) ?? TubeTalk {}
+        assert talk.remarks.len() == 2 && talk.next == "more-replies" && talk.remarks[1].maker
+    }
+}

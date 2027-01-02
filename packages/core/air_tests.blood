@@ -1,0 +1,86 @@
+namespace core
+
+priv const DAY_MS: u64 = 86_400_000
+priv const AT_MS: u64 = 100 * DAY_MS
+
+priv fn air_info(id: str, at_ms: u64, back_ms: u64) -> StreamInfo {
+    StreamInfo { url: "http://$id", expires_at_s: 1_000_000, air: Air { at_ms, step_ms: 5_000, back_ms } }
+}
+
+priv fn find_air(mut s: State, info: StreamInfo) { on(mut s, .StreamResolved { track_idx: s.play.track ?? 0u32, video_id: s.now_id(), info: info.clone() }) }
+
+priv fn on_the_air(back_ms: u64) -> State {
+    let s = State { wall_s: 1_000 }
+    on(mut s, .PlayVideo(Video { id: "live1", title: "News", live: true }))
+    find_air(mut s, air_info("live1", AT_MS, back_ms))
+    s
+}
+
+priv fn hear(mut s: State, pos_ms: u64) { on(mut s, .AudioTick { take: s.play.take, status: .Playing, pos_ms, dur_ms: 0 }) }
+
+test "a live stream starts two pieces behind its newest one and has no length" {
+    let s = on_the_air(DAY_MS / 2)
+    assert s.on_air() && s.play.pos_ms == AT_MS - 5_000 && s.play.dur_ms == 0 && !s.is_behind()
+    assert s.span() == (AT_MS - 5_000 - DAY_MS / 2, AT_MS - 5_000)
+}
+
+test "the newest place moves with the clock and winding stays inside the window" {
+    let s = on_the_air(60_000)
+    s.wall_s += 100
+    hear(mut s, AT_MS + 95_000)
+    assert s.air_edge() == AT_MS + 95_000 && !s.is_behind()
+    on(mut s, .SeekTo(5))
+    assert s.play.pos_ms == AT_MS + 35_000 && s.is_behind() && s.behind_ms() == 60_000
+    on(mut s, .SeekTo(AT_MS * 2))
+    assert s.play.pos_ms == AT_MS + 95_000 && !s.is_behind()
+}
+
+test "a live stream that cannot be wound back stays at its newest place" {
+    let s = on_the_air(0)
+    on(mut s, .SeekTo(5))
+    assert s.play.pos_ms == s.air_edge()
+}
+
+test "a live stream is always looked up anew and never kept as a place to go on from" {
+    let s = on_the_air(60_000)
+    assert s.use_stream("live1") is .None
+    hear(mut s, AT_MS + 20_000)
+    on(mut s, .TradeSides)
+    on(mut s, .TradeSides)
+    assert s.play.pos_ms == 0
+}
+
+test "a dropped address is renewed at the same place and again hours later" {
+    let s = on_the_air(DAY_MS / 2)
+    for turn in 1u64..4 {
+        s.wall_s = 1_000 + turn * 21_600
+        let place = AT_MS + turn * 21_600_000 - 5_000
+        hear(mut s, place)
+        on(mut s, .AudioTick { take: s.play.take, status: .Failed, pos_ms: s.play.pos_ms, dur_ms: 0 })
+        assert s.play.status == .Loading && s.play.pos_ms == place
+        find_air(mut s, air_info("live1", AT_MS + turn * 21_600_000, DAY_MS / 2))
+        assert s.play.pos_ms == place && s.on_air()
+    }
+}
+
+test "a live stream that turned into a video has ended" {
+    let s = on_the_air(DAY_MS / 2)
+    hear(mut s, AT_MS + 20_000)
+    on(mut s, .AudioTick { take: s.play.take, status: .Failed, pos_ms: s.play.pos_ms, dur_ms: 0 })
+    find_air(mut s, StreamInfo { url: "http://past", duration_ms: 5_000 })
+    assert !s.on_air() && s.play.status == .Stopped && s.toast == "The live stream has ended"
+}
+
+test "the next video after a live one is an ordinary one" {
+    let s = on_the_air(DAY_MS / 2)
+    on(mut s, .PlayVideo(Video { id: "v2", title: "Plain", length: "1:40" }))
+    assert !s.on_air() && s.play.dur_ms == 100_000 && s.play.pos_ms == 0
+}
+
+test "winding a young live stream back stops just after its first moment" {
+    let s = State { wall_s: 1_000 }
+    on(mut s, .PlayVideo(Video { id: "live1", title: "News", live: true }))
+    find_air(mut s, air_info("live1", 600_000, DAY_MS / 2))
+    on(mut s, .SeekTo(0))
+    assert s.play.pos_ms == 5_000 && s.span() == (5_000, 595_000)
+}

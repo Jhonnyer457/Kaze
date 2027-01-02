@@ -1,0 +1,493 @@
+namespace innertube
+
+@derive(std.Json)
+pub struct NextResult {
+    pub tracks: Vec<core.Track> = []
+    pub lyrics_browse_id: str = ""
+    pub queue_broken: bool = false
+    pub lyrics_broken: bool = false
+}
+
+fn opt_obj(c: std.json.Cursor, key: str) -> Option<std.json.Cursor> {
+    (try c.opt_field(key)).ok() ?? .None
+}
+
+fn read_str(c: std.json.Cursor, key: str) -> str {
+    ((try c.opt_str(key)).ok() ?? .None) ?? ""
+}
+
+fn read_u64(c: std.json.Cursor, key: str) -> u64 { read_count(c, key) ?? 0 }
+
+fn read_count(c: std.json.Cursor, key: str) -> Option<u64> {
+    let .Some(at) = opt_obj(c, key) else { return .None }
+    if (try at.as_u64()).ok() is .Some(n) { return .Some(n) }
+    (try std.num.parse_u64(read_str(c, key))).ok()
+}
+
+fn document(raw: [u8]) -> Option<std.json.Cursor> from { raw } {
+    let root = std.json.Cursor.new(raw)
+    if (try root.raw()).ok() is .None { return .None }
+    .Some(root)
+}
+
+fn opt_list(c: std.json.Cursor, key: str) -> Option<std.json.Cursor> {
+    let .Some(at) = opt_obj(c, key) else { return .None }
+    if (try at.kind()).ok() == .Some(.Array) { opt_obj(c, key) } else { .None }
+}
+
+fn has_any(c: std.json.Cursor, keys: [str]) -> bool {
+    for key in keys { if opt_obj(c, key) is .Some(_) { return true } }
+    false
+}
+
+fn settle<T>(move found: Vec<T>, odd: bool) -> Option<Vec<T>> {
+    if found.is_empty() && odd { .None } else { .Some(move found) }
+}
+
+fn is_note(section: std.json.Cursor) -> bool {
+    if has_any(section, ["messageRenderer", "didYouMeanRenderer", "showingResultsForRenderer"]) { return true }
+    let .Some(holder) = opt_obj(section, "itemSectionRenderer") else { return false }
+    let .Some(list) = opt_list(holder, "contents") else { return false }
+    only_notes(list)
+}
+
+fn only_notes(list: std.json.Cursor) -> bool {
+    let cur = list
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(el) {
+        if !is_note(el) { return false }
+    }
+    true
+}
+
+fn first_in(list: std.json.Cursor, path: str) -> Option<std.json.Cursor> {
+    let i: u64 = 0
+    while (try list.index(i)).ok() is .Some(el) {
+        if reach_in(el, path) is .Some(_) { return reach_in(el, path) }
+        i += 1
+    }
+    .None
+}
+
+fn is_idle_row(el: std.json.Cursor) -> bool {
+    if has_any(el, ["continuationItemRenderer", "playlistExpandableMessageRenderer", "automixPreviewVideoRenderer", "messageRenderer"]) { return true }
+    let .Some(row) = opt_obj(el, "musicResponsiveListItemRenderer") else { return false }
+    read_str(row, "musicItemRendererDisplayPolicy").ends_with("GREY_OUT")
+}
+
+fn join_runs(c: std.json.Cursor) -> str {
+    let .Some(arr) = opt_list(c, "runs") else { return read_str(c, "simpleText") }
+    let out = std.bytes.Bytes.new()
+    let cur = arr
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(item) {
+        let t = read_str(item, "text")
+        out.push_str(t)
+    }
+    (try out.to_str()).ok() ?? ""
+}
+
+priv fn flex_col_text(cols: std.json.Cursor, idx: u64) -> str {
+    let .Some(el) = (try cols.index(idx)).ok() else { return "" }
+    let .Some(r) = opt_obj(el, "musicResponsiveListItemFlexColumnRenderer") else { return "" }
+    let .Some(txt) = opt_obj(r, "text") else { return "" }
+    join_runs(txt)
+}
+
+priv fn last_thumbnail(c: std.json.Cursor) -> str {
+    let .Some(th) = opt_obj(c, "thumbnail") else { return "" }
+    let .Some(arr) = opt_obj(th, "thumbnails") else { return "" }
+    let url = ""
+    let cur = arr
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(t) {
+        let found = read_str(t, "url")
+        if !found.is_empty() { url = found }
+    }
+    url
+}
+
+fn music_thumbnail(item: std.json.Cursor, key: str) -> str {
+    let .Some(holder) = opt_obj(item, key) else { return "" }
+    let .Some(r) = opt_obj(holder, "musicThumbnailRenderer") else { return "" }
+    last_thumbnail(r)
+}
+
+priv fn is_count_part(s: str) -> bool {
+    s.ends_with(" views") || s.ends_with(" likes") || s.ends_with(" plays")
+}
+
+priv fn is_clock_part(s: str) -> bool {
+    s.contains(":") && core.parse_duration_ms(s) > 0
+}
+
+priv fn step_meta_seg(seg: str, mut album: str, mut dur: u64) {
+    if is_clock_part(seg) {
+        dur = core.parse_duration_ms(seg)
+    } else if album.is_empty() && !is_count_part(seg) {
+        album = seg.clone()
+    }
+}
+
+priv fn parse_meta_line(meta: str) -> (str, str, u64) {
+    let segs = [s.trim() for s in meta.split("•") if !s.trim().is_empty()]
+    let artist = if segs.len() > 0 { segs[0].clone() } else { "" }
+    let dur: u64 = 0
+    let album = ""
+    for i in 1..segs.len() {
+        step_meta_seg(segs[i], mut album, mut dur)
+    }
+    (artist, album, dur)
+}
+
+fn play_endpoint(item: std.json.Cursor, holder: str) -> Option<std.json.Cursor> {
+    let .Some(ov) = opt_obj(item, holder) else { return .None }
+    let .Some(m) = opt_obj(ov, "musicItemThumbnailOverlayRenderer") else { return .None }
+    let .Some(co) = opt_obj(m, "content") else { return .None }
+    let .Some(pb) = opt_obj(co, "musicPlayButtonRenderer") else { return .None }
+    opt_obj(pb, "playNavigationEndpoint")
+}
+
+priv fn title_endpoint(item: std.json.Cursor) -> Option<std.json.Cursor> {
+    let .Some(cols) = opt_obj(item, "flexColumns") else { return .None }
+    let .Some(col) = (try cols.index(0)).ok() else { return .None }
+    let .Some(r) = opt_obj(col, "musicResponsiveListItemFlexColumnRenderer") else { return .None }
+    let .Some(text) = opt_obj(r, "text") else { return .None }
+    let .Some(runs) = opt_list(text, "runs") else { return .None }
+    first_in(runs, "navigationEndpoint")
+}
+
+priv fn watched_id(ep: Option<std.json.Cursor>) -> str {
+    let .Some(e) = ep else { return "" }
+    let .Some(we) = opt_obj(e, "watchEndpoint") else { return "" }
+    read_str(we, "videoId")
+}
+
+priv fn responsive_video_id(item: std.json.Cursor) -> str {
+    if opt_obj(item, "playlistItemData") is .Some(pd) {
+        let vid = read_str(pd, "videoId")
+        if !vid.is_empty() { return vid }
+    }
+    let vid = watched_id(play_endpoint(item, "overlay"))
+    if vid.is_empty() { watched_id(title_endpoint(item)) } else { vid }
+}
+
+fn parse_responsive_item(item: std.json.Cursor) -> Option<core.Track> {
+    let id = responsive_video_id(item)
+    if id.is_empty() { return .None }
+    let .Some(cols) = opt_obj(item, "flexColumns") else { return .None }
+    let title = flex_col_text(cols, 0)
+    if title.is_empty() { return .None }
+    let (artist, album, duration_ms) = parse_meta_line(flex_col_text(cols, 1))
+    .Some(core.Track { id, title, artist, album, duration_ms, cover_url: music_thumbnail(item, "thumbnail") })
+}
+
+priv fn read_song_row(el: std.json.Cursor) -> Option<core.Track> {
+    let .Some(item) = opt_obj(el, "musicResponsiveListItemRenderer") else { return .None }
+    parse_responsive_item(item)
+}
+
+priv fn collect_rows<T>(section: std.json.Cursor, read: (std.json.Cursor) -> Option<T>, mut out: Vec<T>) -> bool {
+    let .Some(shelf) = opt_obj(section, "musicShelfRenderer") else { return is_note(section) }
+    let .Some(cur) = opt_list(shelf, "contents") else { return false }
+    let whole = true
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(el) {
+        if read(el) is .Some(x) { out.push(move x) } else { whole = whole && is_idle_row(el) }
+    }
+    whole
+}
+
+priv fn search_sections(raw: [u8]) -> Option<std.json.Cursor> from { raw } {
+    let .Some(root) = document(raw) else { return .None }
+    let .Some(tabs) = reach_in(root, "contents.tabbedSearchResultsRenderer.tabs") else { return .None }
+    let .Some(list) = first_in(tabs, "tabRenderer.content.sectionListRenderer") else { return .None }
+    opt_list(list, "contents")
+}
+
+fn parse_found<T>(raw: [u8], read: (std.json.Cursor) -> Option<T>) -> Option<Vec<T>> {
+    let .Some(cur) = search_sections(raw) else { return .None }
+    let out: Vec<T> = []
+    let odd = false
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(section) {
+        if !collect_rows(section, read, mut out) { odd = true }
+    }
+    settle(move out, odd)
+}
+
+pub fn parse_search(raw: [u8]) -> Option<Vec<core.Track>> { parse_found(raw, read_song_row) }
+
+priv fn two_row_video_id(item: std.json.Cursor) -> str {
+    let .Some(ep) = opt_obj(item, "navigationEndpoint") else { return "" }
+    let .Some(we) = opt_obj(ep, "watchEndpoint") else { return "" }
+    read_str(we, "videoId")
+}
+
+fn parse_two_row_item(item: std.json.Cursor) -> Option<core.Track> {
+    let id = two_row_video_id(item)
+    if id.is_empty() { return .None }
+    let title = if opt_obj(item, "title") is .Some(t) { join_runs(t) } else { "" }
+    if title.is_empty() { return .None }
+    let sub = if opt_obj(item, "subtitle") is .Some(s) { join_runs(s) } else { "" }
+    let (artist, album, duration_ms) = parse_meta_line(sub)
+    .Some(core.Track { id, title, artist, album, duration_ms, cover_url: music_thumbnail(item, "thumbnailRenderer") })
+}
+
+priv fn library_card_id(item: std.json.Cursor) -> str {
+    let .Some(ep) = opt_obj(item, "navigationEndpoint") else { return "" }
+    let .Some(be) = opt_obj(ep, "browseEndpoint") else { return "" }
+    let id = read_str(be, "browseId")
+    if id.starts_with("VL") { id[2..id.len()].clone() } else { "" }
+}
+
+priv fn parse_library_card(item: std.json.Cursor) -> Option<core.Card> {
+    let id = library_card_id(item)
+    let title = if opt_obj(item, "title") is .Some(t) { join_runs(t).trim() } else { "" }
+    if id.is_empty() || title.is_empty() { return .None }
+    let by = if opt_obj(item, "subtitle") is .Some(s) { join_runs(s) } else { "" }
+    .Some(core.Card { id, title, by, cover_url: music_thumbnail(item, "thumbnailRenderer") })
+}
+
+priv fn is_idle_card(el: std.json.Cursor) -> bool {
+    let .Some(ep) = reach_in(el, "musicTwoRowItemRenderer.navigationEndpoint") else { return is_idle_row(el) }
+    has_any(ep, ["createPlaylistEndpoint"]) || !text_in(ep, "browseEndpoint", "browseId").is_empty()
+}
+
+priv fn read_library_card(el: std.json.Cursor) -> Option<core.Card> {
+    let .Some(item) = opt_obj(el, "musicTwoRowItemRenderer") else { return .None }
+    parse_library_card(item)
+}
+
+priv fn collect_grid_cards(section: std.json.Cursor, mut out: Vec<core.Card>) -> bool {
+    let .Some(grid) = opt_obj(section, "gridRenderer") else { return is_note(section) }
+    let .Some(cur) = opt_list(grid, "items") else { return false }
+    let whole = true
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(el) {
+        if read_library_card(el) is .Some(c) { out.push(move c) } else { whole = whole && is_idle_card(el) }
+    }
+    whole
+}
+
+priv fn collect_wrapped_cards(section: std.json.Cursor, mut out: Vec<core.Card>) -> bool {
+    let .Some(holder) = opt_obj(section, "itemSectionRenderer") else { return collect_grid_cards(section, mut out) }
+    let .Some(cur) = opt_list(holder, "contents") else { return false }
+    let whole = true
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(el) {
+        if !collect_grid_cards(el, mut out) { whole = false }
+    }
+    whole
+}
+
+pub fn parse_library(raw: [u8]) -> Option<Vec<core.Card>> {
+    let .Some(root) = document(raw) else { return .None }
+    let .Some(list) = section_list(root) else { return .None }
+    let .Some(cur) = opt_list(list, "contents") else { return .None }
+    let out: Vec<core.Card> = []
+    let odd = false
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(section) {
+        if !collect_wrapped_cards(section, mut out) { odd = true }
+    }
+    settle(move out, odd)
+}
+
+priv fn parse_panel_video(pv: std.json.Cursor) -> Option<core.Track> {
+    let id = read_str(pv, "videoId")
+    if id.is_empty() { return .None }
+    let title = if opt_obj(pv, "title") is .Some(t) { join_runs(t) } else { "" }
+    if title.is_empty() { return .None }
+    let byline = if opt_obj(pv, "longBylineText") is .Some(b) { join_runs(b) } else { "" }
+    let (artist, album, _) = parse_meta_line(byline)
+    let len_txt = if opt_obj(pv, "lengthText") is .Some(l) { join_runs(l) } else { "" }
+    .Some(core.Track { id, title, artist, album, duration_ms: core.parse_duration_ms(len_txt), cover_url: last_thumbnail(pv) })
+}
+
+priv fn panel_video(el: std.json.Cursor) -> Option<std.json.Cursor> {
+    let .Some(wrap) = opt_obj(el, "playlistPanelVideoWrapperRenderer") else { return opt_obj(el, "playlistPanelVideoRenderer") }
+    let .Some(first) = opt_obj(wrap, "primaryRenderer") else { return .None }
+    opt_obj(first, "playlistPanelVideoRenderer")
+}
+
+priv fn read_panel(el: std.json.Cursor) -> Option<core.Track> {
+    let .Some(pv) = panel_video(el) else { return .None }
+    parse_panel_video(pv)
+}
+
+priv fn is_idle_panel(el: std.json.Cursor) -> bool {
+    let .Some(pv) = panel_video(el) else { return is_idle_row(el) }
+    has_any(pv, ["unplayableText"])
+}
+
+priv fn parse_next_queue(queue: std.json.Cursor) -> Option<Vec<core.Track>> {
+    let tracks: Vec<core.Track> = []
+    let .Some(content) = opt_obj(queue, "content") else { return .Some(move tracks) }
+    let .Some(panel) = opt_obj(content, "playlistPanelRenderer") else { return .None }
+    let .Some(cur) = opt_list(panel, "contents") else { return .None }
+    let odd = false
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(el) {
+        if read_panel(el) is .Some(t) { tracks.push(move t) } else { odd = odd || !is_idle_panel(el) }
+    }
+    settle(move tracks, odd)
+}
+
+priv fn NextResult.read_lyrics_tab(mut n: NextResult, tab: std.json.Cursor) {
+    let id = text_in(tab, "endpoint.browseEndpoint", "browseId")
+    if !id.starts_with("MPLY") && read_str(tab, "title") != "Lyrics" { return }
+    n.lyrics_broken = id.is_empty() && has_any(tab, ["endpoint"]) && !has_any(tab, ["unselectable"])
+    n.lyrics_browse_id = id
+}
+
+priv fn NextResult.read_tab(mut n: NextResult, el: std.json.Cursor) {
+    let .Some(tab) = opt_obj(el, "tabRenderer") else { return }
+    n.read_lyrics_tab(tab)
+    let .Some(queue) = reach_in(tab, "content.musicQueueRenderer") else { return }
+    let found = parse_next_queue(queue)
+    n.queue_broken = found is .None
+    n.tracks = move found ?? []
+}
+
+pub fn parse_next(raw: [u8]) -> Option<NextResult> {
+    let .Some(root) = document(raw) else { return .None }
+    let .Some(watch) = reach_in(root, "contents.singleColumnMusicWatchNextResultsRenderer.tabbedRenderer.watchNextTabbedResultsRenderer") else { return .None }
+    let .Some(cur) = opt_list(watch, "tabs") else { return .None }
+    let next = NextResult { queue_broken: true }
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(el) { next.read_tab(el) }
+    if next.queue_broken && next.lyrics_browse_id.is_empty() { return .None }
+    .Some(move next)
+}
+
+priv fn parse_lyric_line(el: std.json.Cursor) -> Option<core.LyricLine> {
+    let .Some(cue) = opt_obj(el, "cueRange") else { return .None }
+    let .Some(at_ms) = read_count(cue, "startTimeMilliseconds") else { return .None }
+    .Some(core.LyricLine { at_ms, text: read_str(el, "lyricLine") })
+}
+
+priv fn read_lyric_lines(list: std.json.Cursor) -> Option<Vec<core.LyricLine>> {
+    let cur = list
+    let lines: Vec<core.LyricLine> = []
+    let odd = false
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(el) {
+        if parse_lyric_line(el) is .Some(x) { lines.push(x) } else { odd = true }
+    }
+    if !lines.is_empty() && lines.all({ x => x.text.is_empty() }) { return .None }
+    settle(move lines, odd)
+}
+
+pub fn parse_timed_lyrics(raw: [u8]) -> Option<core.LyricsResult> {
+    let .Some(root) = document(raw) else { return .None }
+    let .Some(c) = opt_obj(root, "contents") else { return .None }
+    let .Some(element) = opt_obj(c, "elementRenderer") else { return .Some(core.LyricsResult {}) }
+    let .Some(model) = reach_in(element, "newElement.type.componentType.model") else { return .None }
+    if has_any(model, ["musicMessageModel"]) { return .Some(core.LyricsResult {}) }
+    let .Some(data) = reach_in(model, "timedLyricsModel.lyricsData") else { return .None }
+    let .Some(cur) = opt_list(data, "timedLyricsData") else { return .None }
+    let .Some(lines) = read_lyric_lines(cur) else { return .None }
+    let text = std.text.join([x.text.clone() for x in lines], "\n")
+    .Some(core.LyricsResult { lines, text, source: read_str(data, "sourceMessage") })
+}
+
+priv fn shelf_words(section: std.json.Cursor) -> str {
+    let .Some(words) = reach_in(section, "musicDescriptionShelfRenderer.description") else { return "" }
+    join_runs(words)
+}
+
+priv fn first_words(sections: std.json.Cursor) -> Option<str> {
+    let cur = sections
+    let odd = false
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(section) {
+        let words = shelf_words(section)
+        if !words.is_empty() { return .Some(words) }
+        if !is_note(section) { odd = true }
+    }
+    if odd { .None } else { .Some("") }
+}
+
+pub fn parse_lyrics(raw: [u8]) -> Option<str> {
+    let .Some(root) = document(raw) else { return .None }
+    let .Some(c) = opt_obj(root, "contents") else { return .None }
+    if is_note(c) { return .Some("") }
+    let .Some(list) = opt_obj(c, "sectionListRenderer") else { return .None }
+    let .Some(sections) = opt_list(list, "contents") else { return .None }
+    first_words(sections)
+}
+
+pub fn parse_guest(raw: [u8]) -> str {
+    let .Some(rc) = opt_obj(std.json.Cursor.new(raw), "responseContext") else { return "" }
+    read_str(rc, "visitorData")
+}
+
+fn score_format(mime: str, bitrate: u64) -> u64 {
+    if !mime.starts_with("audio/") { return 0 }
+    let bonus: u64 = if mime.contains("opus") { 1_000_000 } else { 0 }
+    bitrate + bonus
+}
+
+priv fn parse_audio_format(f: std.json.Cursor, ua: str, expires_s: u64) -> Option<(u64, core.StreamInfo)> {
+    let url = read_str(f, "url")
+    let mime = read_str(f, "mimeType")
+    let bitrate = read_u64(f, "bitrate")
+    let air = air_of(f)
+    if url.is_empty() || !mime.starts_with("audio/") || (air.on() && !is_airable(mime)) { return .None }
+    let sc = std.num.max(score_format(mime, bitrate), 1)
+    let dur_ms = read_u64(f, "approxDurationMs")
+    .Some((sc, core.StreamInfo { url, user_agent: ua.clone(), mime, bitrate, duration_ms: dur_ms, expires_at_s: expires_s, air }))
+}
+
+priv fn pick_best_audio(af: std.json.Cursor, ua: str, exp: u64) -> Option<core.StreamInfo> {
+    let best_score: u64 = 0
+    let best: Option<core.StreamInfo> = .None
+    let cur = af
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(f) {
+        if parse_audio_format(f, ua, exp) is .Some((sc, info)) && sc > best_score {
+            best_score = sc
+            best = .Some(move info)
+        }
+    }
+    best
+}
+
+fn player_formats(raw: [u8]) -> Option<(std.json.Cursor, u64)> from { raw } {
+    let root = std.json.Cursor.new(raw)
+    let .Some(ps) = opt_obj(root, "playabilityStatus") else { return .None }
+    if read_str(ps, "status") != "OK" { return .None }
+    let .Some(sd) = opt_obj(root, "streamingData") else { return .None }
+    let exp = read_count(sd, "expiresInSeconds") ?? 21540
+    let .Some(af) = opt_obj(sd, "adaptiveFormats") else { return .None }
+    .Some((af, exp))
+}
+
+priv const KNOWN_STATUS: [str; 8] = ["OK", "ERROR", "UNPLAYABLE", "LOGIN_REQUIRED", "LIVE_STREAM_OFFLINE", "CONTENT_CHECK_REQUIRED", "AGE_CHECK_REQUIRED", "AGE_VERIFICATION_REQUIRED"]
+
+fn parse_playability(raw: [u8]) -> str {
+    let status = text_in(std.json.Cursor.new(raw), "playabilityStatus", "status")
+    if status.is_empty() { return status }
+    for known in KNOWN_STATUS { if status == known { return status } }
+    "unknown"
+}
+
+priv fn names_formats(formats: std.json.Cursor) -> bool {
+    let cur = formats
+    let empty = true
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(f) {
+        if !read_str(f, "mimeType").is_empty() { return true }
+        empty = false
+    }
+    empty
+}
+
+fn is_player_readable(raw: [u8]) -> bool {
+    let .Some(root) = document(raw) else { return false }
+    let status = parse_playability(raw)
+    if status != "OK" { return !status.is_empty() }
+    let .Some(data) = opt_obj(root, "streamingData") else { return false }
+    let .Some(formats) = opt_list(data, "adaptiveFormats") else { return false }
+    names_formats(formats)
+}
+
+fn asks_for_human(raw: [u8]) -> bool {
+    let .Some(ps) = opt_obj(std.json.Cursor.new(raw), "playabilityStatus") else { return false }
+    read_str(ps, "reason").contains("not a bot")
+}
+
+pub fn parse_player(raw: [u8], ua: str) -> Option<core.StreamInfo> {
+    let .Some((af, exp)) = player_formats(raw) else { return .None }
+    let .Some(best) = pick_best_audio(af, ua, exp) else { return .None }
+    best.air.over = has_just_ended(raw, best.url)
+    best.air = settle_air(raw, best.air)
+    .Some(best)
+}

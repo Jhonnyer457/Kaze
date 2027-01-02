@@ -1,0 +1,76 @@
+namespace innertube
+
+priv fn profile_header(root: std.json.Cursor) -> Option<std.json.Cursor> {
+    let .Some(actions) = opt_list(root, "actions") else { return .None }
+    first_in(actions, "openPopupAction.popup.multiPageMenuRenderer.header.activeAccountHeaderRenderer")
+}
+
+priv fn runs_of(c: std.json.Cursor, key: str) -> str {
+    if opt_obj(c, key) is .Some(text) { join_runs(text) } else { "" }
+}
+
+priv fn photo_of(header: std.json.Cursor) -> str {
+    let .Some(cur) = reach_in(header, "accountPhoto.thumbnails") else { return "" }
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(size) {
+        let url = read_str(size, "url")
+        if !url.is_empty() { return url }
+    }
+    ""
+}
+
+priv fn read_profile(at: std.json.Cursor) -> Option<core.Profile> {
+    let name = runs_of(at, "accountName")
+    if name.is_empty() { return .None }
+    .Some(core.Profile { name, handle: runs_of(at, "channelHandle"), photo_url: photo_of(at) })
+}
+
+pub fn parse_profile(raw: [u8]) -> Option<core.Profile> {
+    let .Some(root) = document(raw) else { return .None }
+    let .Some(header) = profile_header(root) else { return .None }
+    read_profile(header)
+}
+
+priv fn synced_page(tokens: std.json.Cursor) -> str {
+    let .Some(token) = first_in(tokens, "datasyncIdToken") else { return "" }
+    let ids = read_str(token, "datasyncIdToken").split("||")
+    if ids.len() == 2 && !ids[1].is_empty() { ids[0].clone() } else { "" }
+}
+
+priv fn page_id_of(item: std.json.Cursor) -> str {
+    let .Some(tokens) = reach_in(item, "serviceEndpoint.selectActiveIdentityEndpoint.supportedTokens") else { return "" }
+    let named = if first_in(tokens, "pageIdToken") is .Some(token) { read_str(token, "pageId") } else { "" }
+    if named.is_empty() { synced_page(tokens) } else { named }
+}
+
+priv fn channel_item(at: std.json.Cursor) -> Option<std.json.Cursor> {
+    if opt_obj(at, "accountItemRenderer") is .Some(item) { return .Some(item) }
+    opt_obj(at, "accountItem")
+}
+
+priv fn add_channel(item: std.json.Cursor, mut found: Vec<core.Channel>) {
+    let .Some(who) = read_profile(item) else { return }
+    let page_id = page_id_of(item)
+    for known in found { if known.page_id == page_id { return } }
+    found.push(core.Channel { page_id, who })
+}
+
+priv fn gather_fields(at: std.json.Cursor, mut found: Vec<core.Channel>) {
+    let cur = at
+    while ((try cur.next_field()).ok() ?? .None) is .Some(field) { gather_channels(field.value, mut found) }
+}
+
+priv fn gather_channels(at: std.json.Cursor, mut found: Vec<core.Channel>) {
+    let kind = (try at.kind()).ok()
+    if kind == .Some(.Array) {
+        let cur = at
+        while ((try cur.next_elem()).ok() ?? .None) is .Some(el) { gather_channels(el, mut found) }
+    } else if kind == .Some(.Object) {
+        if channel_item(at) is .Some(item) { add_channel(item, mut found) } else { gather_fields(at, mut found) }
+    }
+}
+
+pub fn parse_channels(raw: [u8]) -> Vec<core.Channel> {
+    let found: Vec<core.Channel> = []
+    if document(raw) is .Some(root) { gather_channels(root, mut found) }
+    found
+}

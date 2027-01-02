@@ -1,0 +1,304 @@
+{
+ "about": "Synthetic home response shapes, written by hand for tests. Not recorded from YouTube Music.",
+ "mixed": {
+  "contents": {
+   "singleColumnBrowseResultsRenderer": {
+    "tabs": [
+     {
+      "tabRenderer": {
+       "content": {
+        "sectionListRenderer": {
+         "contents": [
+          {
+           "musicFutureShelfRenderer": {}
+          },
+          {
+           "musicCarouselShelfRenderer": {
+            "contents": {
+             "not": "a list"
+            }
+           }
+          },
+          {
+           "musicCarouselShelfRenderer": {
+            "contents": [
+             {
+              "musicRowViewModel": {
+               "id": "x1",
+               "title": "Renamed"
+              }
+             },
+             {
+              "musicResponsiveListItemRenderer": {
+               "futureField": {
+                "nested": [
+                 1,
+                 null
+                ]
+               },
+               "playlistItemData": {
+                "videoId": "h1"
+               },
+               "flexColumns": [
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Home Song"
+                    }
+                   ]
+                  }
+                 }
+                },
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Velvet Harbor"
+                    }
+                   ]
+                  }
+                 }
+                }
+               ]
+              }
+             },
+             {
+              "musicResponsiveListItemRenderer": {
+               "futureField": {
+                "nested": [
+                 1,
+                 null
+                ]
+               },
+               "playlistItemData": {
+                "videoId": ""
+               },
+               "flexColumns": [
+                {
+                 "musicResponsiveListItemFlexColumnRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "No Id"
+                    }
+                   ]
+                  }
+                 }
+                }
+               ]
+              }
+             }
+            ],
+            "numItemsPerColumn": 4,
+            "header": "gone"
+           }
+          },
+          {
+           "musicCarouselShelfRenderer": {
+            "contents": [
+             {
+              "musicTwoRowItemRenderer": {
+               "navigationEndpoint": {
+                "browseEndpoint": {
+                 "browseId": "VLPLh2"
+                }
+               },
+               "title": {
+                "runs": [
+                 {
+                  "text": "Home List"
+                 }
+                ]
+               },
+               "thumbnailRenderer": {
+                "musicThumbnailRenderer": {
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://example.invalid/large"
+                   },
+                   {
+                    "url": 9
+                   }
+                  ]
+                 }
+                }
+               }
+              }
+             }
+            ]
+           }
+          }
+         ],
+         "header": {
+          "chipCloudRenderer": {
+           "chips": "gone"
+          }
+         },
+         "continuations": [
+          {
+           "reloadContinuationData": {}
+          },
+          {
+           "nextContinuationData": {
+            "continuation": "page-2"
+           }
+          }
+         ]
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ },
+ "none": {
+  "contents": {
+   "singleColumnBrowseResultsRenderer": {
+    "tabs": [
+     {
+      "tabRenderer": {
+       "content": {
+        "sectionListRenderer": {
+         "contents": []
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ },
+ "renamed_sections": {
+  "contents": {
+   "singleColumnBrowseResultsRenderer": {
+    "tabs": [
+     {
+      "tabRenderer": {
+       "content": {
+        "sectionListRenderer": {
+         "contents": [
+          {
+           "musicFutureShelfRenderer": {
+            "items": [
+             {
+              "musicRowViewModel": {
+               "id": "x1",
+               "title": "Renamed"
+              }
+             }
+            ]
+           }
+          }
+         ],
+         "continuations": [
+          {
+           "nextContinuationData": {
+            "continuation": "page-2"
+           }
+          }
+         ]
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ },
+ "renamed_rows": {
+  "contents": {
+   "singleColumnBrowseResultsRenderer": {
+    "tabs": [
+     {
+      "tabRenderer": {
+       "content": {
+        "sectionListRenderer": {
+         "contents": [
+          {
+           "musicCarouselShelfRenderer": {
+            "contents": [
+             {
+              "musicRowViewModel": {
+               "id": "x1",
+               "title": "Renamed"
+              }
+             }
+            ]
+           }
+          },
+          {
+           "musicCarouselShelfRenderer": {
+            "contents": [
+             {
+              "musicRowViewModel": {
+               "id": "x1",
+               "title": "Renamed"
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ },
+ "last_page_unsupported": {
+  "continuationContents": {
+   "sectionListContinuation": {
+    "contents": [
+     {
+      "musicFutureShelfRenderer": {}
+     }
+    ]
+   }
+  }
+ },
+ "end": {
+  "contents": {
+   "singleColumnBrowseResultsRenderer": {
+    "tabs": [
+     {
+      "tabRenderer": {
+       "endpoint": {
+        "browseEndpoint": {
+         "browseId": "FEmusic_home"
+        }
+       },
+       "title": "Home",
+       "selected": true
+      }
+     }
+    ]
+   }
+  }
+ },
+ "renamed_tab": {
+  "contents": {
+   "singleColumnBrowseResultsRenderer": {
+    "tabs": [
+     {
+      "tabViewModel": {
+       "endpoint": {
+        "browseEndpoint": {
+         "browseId": "FEmusic_home"
+        }
+       },
+       "title": "Home",
+       "selected": true
+      }
+     }
+    ]
+   }
+  }
+ }
+}

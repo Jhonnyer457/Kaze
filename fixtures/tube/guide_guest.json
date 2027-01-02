@@ -1,0 +1,496 @@
+{
+ "items": [
+  {
+   "guideSectionRenderer": {
+    "items": [
+     {
+      "guideEntryRenderer": {
+       "navigationEndpoint": {
+        "browseEndpoint": {
+         "browseId": "FEwhat_to_watch"
+        }
+       },
+       "icon": {
+        "iconType": "TAB_HOME_CAIRO"
+       },
+       "formattedTitle": {
+        "simpleText": "Home"
+       },
+       "accessibility": {
+        "accessibilityData": {
+         "label": "Home"
+        }
+       },
+       "isPrimary": true
+      }
+     },
+     {
+      "guideEntryRenderer": {
+       "icon": {
+        "iconType": "TAB_SHORTS_CAIRO"
+       },
+       "formattedTitle": {
+        "simpleText": "Shorts"
+       },
+       "accessibility": {
+        "accessibilityData": {
+         "label": "Shorts"
+        }
+       },
+       "serviceEndpoint": {
+        "reelWatchEndpoint": {
+         "playerParams": "8AEBuAQPkAcC",
+         "overlay": {
+          "reelPlayerOverlayRenderer": {
+           "style": "REEL_PLAYER_OVERLAY_STYLE_SHORTS",
+           "reelPlayerNavigationModel": "REEL_PLAYER_NAVIGATION_MODEL_UNSPECIFIED"
+          }
+         },
+         "params": "CA8%3D",
+         "sequenceProvider": "REEL_WATCH_SEQUENCE_PROVIDER_RPC",
+         "inputType": "REEL_WATCH_INPUT_TYPE_SEEDLESS",
+         "updateKey": "EhhTSE9SVFNfU0VFRExFU1NfRU5EUE9JTlQg5gEoAQ%3D%3D",
+         "loggingContext": {
+          "vssLoggingContext": {
+           "serializedContextData": "CgIIDA%3D%3D"
+          },
+          "qoeLoggingContext": {
+           "serializedContextData": "CgIIDA%3D%3D"
+          }
+         },
+         "ustreamerConfig": "CAw="
+        }
+       },
+       "isPrimary": true
+      }
+     },
+     {
+      "guideEntryRenderer": {
+       "navigationEndpoint": {
+        "browseEndpoint": {
+         "browseId": "FEsubscriptions"
+        }
+       },
+       "icon": {
+        "iconType": "TAB_SUBSCRIPTIONS_CAIRO"
+       },
+       "formattedTitle": {
+        "simpleText": "Subscriptions"
+       },
+       "accessibility": {
+        "accessibilityData": {
+         "label": "Subscriptions"
+        }
+       },
+       "entryData": {
+        "guideEntryData": {
+         "guideEntryId": "subscriptions-channels-header"
+        }
+       },
+       "presentationStyle": "GUIDE_ENTRY_PRESENTATION_STYLE_NONE",
+       "targetId": "subscriptions-guide-item",
+       "isPrimary": true
+      }
+     },
+     {
+      "guideEntryRenderer": {
+       "navigationEndpoint": {
+        "browseEndpoint": {
+         "browseId": "FElibrary",
+         "params": "KgN5b3U%3D"
+        }
+       },
+       "icon": {
+        "iconType": "ACCOUNT_CIRCLE_CAIRO"
+       },
+       "formattedTitle": {
+        "simpleText": "You"
+       },
+       "accessibility": {
+        "accessibilityData": {
+         "label": "You"
+        }
+       },
+       "targetId": "library-guide-item",
+       "isPrimary": true
+      }
+     },
+     {
+      "guideEntryRenderer": {
+       "navigationEndpoint": {
+        "browseEndpoint": {
+         "browseId": "FEhistory"
+        }
+       },
+       "icon": {
+        "iconType": "WATCH_HISTORY_CAIRO"
+       },
+       "formattedTitle": {
+        "simpleText": "History"
+       },
+       "accessibility": {
+        "accessibilityData": {
+         "label": "History"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "guideSigninPromoRenderer": {
+    "descriptiveText": {
+     "simpleText": "Sign in to like videos, comment, and subscribe."
+    },
+    "actionText": {
+     "simpleText": "Sign in"
+    },
+    "signInButton": {
+     "buttonRenderer": {
+      "style": "STYLE_SUGGESTIVE",
+      "size": "SIZE_DEFAULT",
+      "isDisabled": false,
+      "text": {
+       "simpleText": "Sign in"
+      },
+      "icon": {
+       "iconType": "AVATAR_LOGGED_OUT"
+      },
+      "navigationEndpoint": {
+       "signInEndpoint": {
+        "hack": true
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "guideSectionRenderer": {
+    "items": [
+     {
+      "guideEntryRenderer": {
+       "navigationEndpoint": {
+        "browseEndpoint": {
+         "browseId": "UC-9-kyTW8ZkZNDHQJ6FgpwQ"
+        }
+       },
+       "icon": {
+        "iconType": "MUSIC_CAIRO"
+       },
+       "formattedTitle": {
+        "simpleText": "Music"
+       },
+       "accessibility": {
+        "accessibilityData": {
+         "label": "Music"
+        }
+       }
+      }
+     },
+     {
+      "guideEntryRenderer": {
+       "navigationEndpoint": {
+        "browseEndpoint": {
+         "browseId": "FEstorefront",
+         "params": "ogUCKAU%3D"
+        }
+       },
+       "icon": {
+        "iconType": "CLAPPERBOARD_CAIRO"
+       },
+       "formattedTitle": {
+        "simpleText": "Movies & TV"
+       },
+       "accessibility": {
+        "accessibilityData": {
+         "label": "Movies & TV"
+        }
+       }
+      }
+     },
+     {
+      "guideEntryRenderer": {
+       "navigationEndpoint": {
+        "browseEndpoint": {
+         "browseId": "FEhype_leaderboard",
+         "params": "uggIEgYiBAoCSU4%3D"
+        }
+       },
+       "icon": {
+        "iconType": "TRENDING_UP"
+       },
+       "formattedTitle": {
+        "simpleText": "Charts"
+       },
+       "accessibility": {
+        "accessibilityData": {
+         "label": "Charts"
+        }
+       }
+      }
+     },
+     {
+      "guideCollapsibleEntryRenderer": {
+       "expanderItem": {
+        "guideEntryRenderer": {
+         "icon": {
+          "iconType": "EXPAND_CAIRO"
+         },
+         "formattedTitle": {
+          "simpleText": "Show more"
+         },
+         "accessibility": {
+          "accessibilityData": {
+           "label": "Show more"
+          }
+         }
+        }
+       },
+       "expandableItems": [
+        {
+         "guideEntryRenderer": {
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "UC4R8DWoMoI7CAwX8_LjQHig"
+           }
+          },
+          "icon": {
+           "iconType": "LIVE_CAIRO"
+          },
+          "formattedTitle": {
+           "simpleText": "Live"
+          },
+          "accessibility": {
+           "accessibilityData": {
+            "label": "Live"
+           }
+          }
+         }
+        },
+        {
+         "guideEntryRenderer": {
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "UCOpNcN46UbXVtpKMrmU4Abg"
+           }
+          },
+          "icon": {
+           "iconType": "GAMING_LOGO_CAIRO"
+          },
+          "formattedTitle": {
+           "simpleText": "Gaming"
+          },
+          "accessibility": {
+           "accessibilityData": {
+            "label": "Gaming"
+           }
+          }
+         }
+        },
+        {
+         "guideEntryRenderer": {
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "FEpodcasts_destination",
+            "params": "qgcCCAE%3D"
+           }
+          },
+          "icon": {
+           "iconType": "BROADCAST_CAIRO"
+          },
+          "formattedTitle": {
+           "simpleText": "Podcasts"
+          },
+          "accessibility": {
+           "accessibilityData": {
+            "label": "Podcasts"
+           }
+          }
+         }
+        },
+        {
+         "guideEntryRenderer": {
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "FEmini_app_destination"
+           }
+          },
+          "icon": {
+           "iconType": "PLAYABLES_LOGO_CAIRO"
+          },
+          "formattedTitle": {
+           "simpleText": "Playables"
+          },
+          "accessibility": {
+           "accessibilityData": {
+            "label": "Playables"
+           }
+          }
+         }
+        },
+        {
+         "guideEntryRenderer": {
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "FEchannel_memberships"
+           }
+          },
+          "icon": {
+           "iconType": "SPONSORSHIP_STAR"
+          },
+          "formattedTitle": {
+           "simpleText": "Memberships"
+          },
+          "accessibility": {
+           "accessibilityData": {
+            "label": "Memberships"
+           }
+          },
+          "ytIcon": "YTICON_OUTLINE_STAR_CIRCLE_S24"
+         }
+        }
+       ],
+       "collapserItem": {
+        "guideEntryRenderer": {
+         "icon": {
+          "iconType": "COLLAPSE_CAIRO"
+         },
+         "formattedTitle": {
+          "simpleText": "Show less"
+         },
+         "accessibility": {
+          "accessibilityData": {
+           "label": "Show less"
+          }
+         }
+        }
+       }
+      }
+     }
+    ],
+    "formattedTitle": {
+     "simpleText": "Explore"
+    }
+   }
+  },
+  {
+   "guideSectionRenderer": {
+    "items": [
+     {
+      "guideEntryRenderer": {
+       "navigationEndpoint": {
+        "browseEndpoint": {
+         "browseId": "SPunlimited"
+        }
+       },
+       "icon": {
+        "iconType": "YOUTUBE_ROUND"
+       },
+       "formattedTitle": {
+        "simpleText": "YouTube Premium"
+       },
+       "accessibility": {
+        "accessibilityData": {
+         "label": "YouTube Premium"
+        }
+       }
+      }
+     },
+     {
+      "guideEntryRenderer": {
+       "navigationEndpoint": {
+        "urlEndpoint": {
+         "url": "https://music.youtube.com",
+         "target": "TARGET_NEW_WINDOW"
+        }
+       },
+       "icon": {
+        "iconType": "YOUTUBE_MUSIC"
+       },
+       "formattedTitle": {
+        "simpleText": "YouTube Music"
+       },
+       "accessibility": {
+        "accessibilityData": {
+         "label": "YouTube Music"
+        }
+       }
+      }
+     },
+     {
+      "guideEntryRenderer": {
+       "navigationEndpoint": {
+        "urlEndpoint": {
+         "url": "https://www.youtubekids.com?source=youtube_web",
+         "target": "TARGET_NEW_WINDOW"
+        }
+       },
+       "icon": {
+        "iconType": "YOUTUBE_KIDS_ROUND"
+       },
+       "formattedTitle": {
+        "simpleText": "YouTube Kids"
+       },
+       "accessibility": {
+        "accessibilityData": {
+         "label": "YouTube Kids"
+        }
+       }
+      }
+     },
+     {
+      "guideEntryRenderer": {
+       "navigationEndpoint": {
+        "browseEndpoint": {
+         "browseId": "SPyoutube_labs"
+        }
+       },
+       "icon": {
+        "iconType": "YOUTUBE_LABS_RED_LOGO"
+       },
+       "formattedTitle": {
+        "simpleText": "YouTube Labs"
+       },
+       "accessibility": {
+        "accessibilityData": {
+         "label": "YouTube Labs"
+        }
+       }
+      }
+     }
+    ],
+    "formattedTitle": {
+     "simpleText": "More from YouTube"
+    }
+   }
+  },
+  {
+   "guideSectionRenderer": {
+    "items": [
+     {
+      "guideEntryRenderer": {
+       "navigationEndpoint": {
+        "browseEndpoint": {
+         "browseId": "SPreport_history"
+        }
+       },
+       "icon": {
+        "iconType": "FLAG_CAIRO"
+       },
+       "formattedTitle": {
+        "simpleText": "Report history"
+       },
+       "accessibility": {
+        "accessibilityData": {
+         "label": "Report history"
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

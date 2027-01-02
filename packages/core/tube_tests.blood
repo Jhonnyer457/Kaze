@@ -1,0 +1,103 @@
+namespace core
+
+priv fn video(id: str) -> Video { Video { id: id.clone(), title: "Video $id", by: "Someone", length: "1:40" } }
+
+priv fn song(id: str) -> Track { Track { id: id.clone(), title: "Song $id", artist: "Band", duration_ms: 90_000 } }
+
+priv fn with_music() -> State {
+    let s = State {}
+    let ids = [s.lib.intern(song(id)) for id in ["a", "b", "c"]]
+    on(mut s, .PlayListAt { tracks: ids, at: 1 })
+    s.play.pos_ms = 30_000
+    s
+}
+
+test "a video parks the music and switching back brings the song and its place" {
+    let s = with_music()
+    on(mut s, .PlayVideo(video("v1")))
+    assert s.tube.on && s.now_id() == "v1" && s.sound_id() == "v1"
+    assert s.play.pos_ms == 0 && s.play.dur_ms == 100_000
+    on(mut s, .TradeSides)
+    assert !s.tube.on && s.now_id() == "b" && s.play.pos_ms == 30_000 && s.play.status == .Stopped
+    assert s.queue.upcoming(5).len() == 1
+    assert s.tube_id() == "v1"
+}
+
+test "a parked video comes back where it was left" {
+    let s = with_music()
+    on(mut s, .PlayVideo(video("v1")))
+    s.play.pos_ms = 42_000
+    on(mut s, .TradeSides)
+    on(mut s, .TradeSides)
+    assert s.tube.on && s.now_id() == "v1" && s.play.pos_ms == 42_000
+}
+
+test "a video asks for its sound and for nothing that belongs to songs" {
+    let s = with_music()
+    s.clips.on = true
+    s.drawer = .Now
+    s.asks = []
+    on(mut s, .PlayVideo(video("v1")))
+    assert s.clip_id() == "v1"
+    let sound = false
+    for ask in s.asks {
+        if ask is .ResolveAndPlay { video_id, .. } && video_id == "v1" { sound = true }
+        assert !(ask is .FetchNext { .. } | .FetchLyrics { .. } | .FindClip { .. })
+    }
+    assert sound
+}
+
+test "the videos lined up play next and replace the older line" {
+    let s = State {}
+    on(mut s, .PlayVideo(video("v1")))
+    on(mut s, .VideosAhead { id: "v1", videos: [video("v2"), video("v3")] })
+    assert s.queue.upcoming(9).len() == 2
+    on(mut s, .Next)
+    assert s.now_id() == "v2"
+    on(mut s, .VideosAhead { id: "v2", videos: [video("v1"), video("v4")] })
+    assert s.queue.upcoming(9).len() == 1
+    on(mut s, .VideosAhead { id: "v1", videos: [video("v9")] })
+    assert s.queue.upcoming(9).len() == 1
+    s.play.pos_ms = 0
+    on(mut s, .Prev)
+    assert s.now_id() == "v1"
+}
+
+test "leaving while a video is parked saves the song" {
+    let s = with_music()
+    on(mut s, .PlayVideo(video("v1")))
+    let saved = s.snapshot_saved()
+    assert saved.last_track_id == "b" && saved.last_pos_ms == 30_000
+}
+
+priv fn told_speeds(mut s: State) -> Vec<u32> {
+    let out: Vec<u32> = []
+    for order in std.mem.replace(mut s.orders, []) { if order is .SetSpeed(percent) { out.push(percent) } }
+    out
+}
+
+test "the speed belongs to videos: music plays at 100, the video gets its speed back and the next one keeps it" {
+    let s = with_music()
+    on(mut s, .PlayVideo(video("v1")))
+    assert told_speeds(mut s).is_empty()
+    on(mut s, .SetSpeed(150))
+    assert told_speeds(mut s) == [150] && s.sound_speed() == 150
+    on(mut s, .TradeSides)
+    assert told_speeds(mut s) == [100] && s.sound_speed() == 100
+    on(mut s, .SetSpeed(175))
+    assert told_speeds(mut s).is_empty() && s.sound_speed() == 100
+    on(mut s, .TradeSides)
+    assert told_speeds(mut s) == [175]
+    on(mut s, .PlayVideo(video("v2")))
+    assert told_speeds(mut s).is_empty() && s.sound_speed() == 175
+    on(mut s, .SetSpeed(900))
+    assert told_speeds(mut s) == [200]
+    on(mut s, .SetSpeed(1))
+    assert told_speeds(mut s) == [25]
+}
+
+test "videos stay out of the music palette" {
+    let s = with_music()
+    on(mut s, .PlayVideo(video("v1")))
+    for h in build_palette(s, "video").found { assert !h.label.starts_with("Video ") }
+}

@@ -1,0 +1,161 @@
+namespace core
+
+@derive(std.Json)
+pub struct SavedState {
+    pub volume: u8 = 80
+    pub muted: bool = false
+    pub shuffle: bool = false
+    pub repeat: RepeatMode = .Off
+    pub side_compact: bool = false
+    pub side_w: u32 = 272
+    pub drawer: Drawer = .Queue
+    pub last_track_id: str = ""
+    pub last_pos_ms: u64 = 0
+    pub channel: str = ""
+}
+
+@derive(std.Json)
+pub struct SavedLibrary {
+    pub tracks: Vec<Track>
+    pub liked: Vec<u32>
+    pub playlists: Vec<Playlist>
+}
+
+@derive(Eq, Show)
+pub enum StoreError { UnreadableLibrary, UnreadableSettings, Unwritable }
+
+pub fn StoreError.text(e: StoreError) -> str {
+    match e {
+        .UnreadableLibrary => "Your saved library could not be read. It is left as it is and new likes are not saved"
+        .UnreadableSettings => "Your saved settings could not be read"
+        .Unwritable => "Your library could not be saved. Check the disk"
+    }
+}
+
+pub fn State.snapshot_saved(s: State) -> SavedState {
+    let last = s.song_session()
+    let last_id = if last.track is .Some(idx) { s.lib.tracks[idx.to_u64()].id.clone() } else { "" }
+    SavedState {
+        volume: s.play.volume
+        muted: s.play.muted
+        shuffle: last.queue.shuffle
+        repeat: last.queue.repeat
+        side_compact: s.side_compact
+        side_w: s.side_w
+        drawer: s.drawer
+        last_track_id: last_id
+        last_pos_ms: last.pos_ms
+        channel: s.channel.clone()
+    }
+}
+
+pub fn State.snapshot_library(s: State) -> SavedLibrary {
+    SavedLibrary {
+        tracks: s.lib.tracks.clone()
+        liked: s.lib.local_likes()
+        playlists: s.lib.playlists.clone()
+    }
+}
+
+priv fn place(ids: Vec<u32>, at: u32) -> u32 fails { StoreError } {
+    ids.get_cloned(at.to_u64()) ?? fail .UnreadableLibrary
+}
+
+priv fn Library.from_saved(saved: SavedLibrary) -> Library fails { StoreError } {
+    let lib = Library {}
+    let ids = [lib.intern(t.clone()) for t in saved.tracks]
+    for at in saved.liked {
+        let idx = place(ids, at)?
+        if !lib.is_liked(idx) { lib.liked.push(idx) }
+    }
+    for p in saved.playlists {
+        lib.playlists.push(Playlist { name: p.name.clone(), tracks: [place(ids, at)? for at in p.tracks] })
+    }
+    lib
+}
+
+priv fn apply_saved(mut s: State, move saved: SavedState) {
+    s.play.volume = saved.volume
+    s.play.muted = saved.muted
+    s.queue.shuffle = saved.shuffle
+    s.queue.repeat = saved.repeat
+    s.side_compact = saved.side_compact
+    s.side_w = saved.side_w
+    s.drawer = saved.drawer
+    s.channel = saved.channel.clone()
+    if saved.last_track_id.is_empty() { return }
+    let .Some(idx) = s.lib.by_id.lookup(saved.last_track_id) else { return }
+    s.queue.start([idx], 0)
+    s.play.track = .Some(idx)
+    s.play.dur_ms = s.lib.tracks[idx.to_u64()].duration_ms
+    if saved.last_pos_ms > std.i64.MAX.to_u64() { return }
+    if s.play.dur_ms == 0 || saved.last_pos_ms < s.play.dur_ms { s.play.pos_ms = saved.last_pos_ms }
+}
+
+priv fn read_saved<T: std.Json>(path: str, trouble: StoreError) -> Option<T> needs { std.sys.Fs } fails { StoreError } {
+    try { .Some(std.json.decode<T>(std.sys.Fs.read_text(path)?)?) } catch {
+        std.sys.IoError { kind: .NotFound, .. } => .None
+        _ => fail trouble
+    }
+}
+
+priv fn read_library(dir: str) -> Option<Library> needs { std.sys.Fs } fails { StoreError } {
+    let .Some(saved) = read_saved<SavedLibrary>("$dir/library.json", .UnreadableLibrary)? else { return .None }
+    .Some(Library.from_saved(saved)?)
+}
+
+priv fn State.restore(mut s: State, dir: str) needs { std.sys.Fs } fails { StoreError } {
+    if read_library(dir)? is .Some(lib) { s.lib = lib }
+    if read_saved<SavedState>("$dir/state.json", .UnreadableSettings)? is .Some(saved) { apply_saved(mut s, saved) }
+}
+
+pub fn State.load_dir(dir: str) -> State needs { std.sys.Fs } {
+    let s = State {}
+    if (try s.restore(dir)).err() is .Some(e) { s.toast = e.text() }
+    s
+}
+
+priv fn State.merge_into(s: State, move lib: Library) -> SavedLibrary {
+    for t in s.lib.tracks { let _ = lib.intern(t.clone()) }
+    for id in s.lib.edits.keys_view() {
+        let idx = lib.intern(Track { id: id.clone() })
+        lib.set_like(idx, s.lib.edits.lookup(id) ?? false)
+    }
+    SavedLibrary { tracks: lib.tracks.clone(), liked: lib.liked.clone(), playlists: lib.playlists.clone() }
+}
+
+priv fn write_saved(path: str, txt: str) needs { std.sys.Fs } fails { StoreError } {
+    if (try std.sys.write_text(path, txt)).is_err() { fail .Unwritable }
+}
+
+priv fn open_lock(dir: str) -> std.os.Fd needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(dir)?
+    std.sys.Fs.open("$dir/library.lock", .ReadWriteCreate)?
+}
+
+pub fn State.save_library(mut s: State, dir: str) needs { std.sys.Fs } fails { StoreError } {
+    let .Ok(fd) = try open_lock(dir) else { fail .Unwritable }
+    defer std.sys.Fs.close_quiet(move fd)
+    if (try std.sys.Fs.lock(fd, .Exclusive)).is_err() { fail .Unwritable }
+    let saved = if read_library(dir)? is .Some(lib) { s.merge_into(lib) } else { s.snapshot_library() }
+    write_saved("$dir/library.json", std.json.encode(saved))?
+    s.lib.edits = Map.new()
+}
+
+pub fn State.keep_likes(mut s: State, dir: str) needs { std.sys.Fs } {
+    if !s.lib.unsaved || dir.is_empty() { return }
+    s.lib.unsaved = false
+    if (try s.save_library(dir)).err() is .Some(e) { s.toast = e.text() }
+}
+
+pub fn State.save_dir(mut s: State, dir: str) needs { std.sys.Fs } fails { StoreError } {
+    s.save_library(dir)?
+    write_saved("$dir/state.json", std.json.encode(s.snapshot_saved()))?
+}
+
+pub fn State.save_on_quit(mut s: State, dir: str, status: u8) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    if dir.is_empty() { return status }
+    let .Some(e) = (try s.save_dir(dir)).err() else { return status }
+    std.sys.Stdio.eprintln(e.text())
+    std.num.max(status, 1)
+}

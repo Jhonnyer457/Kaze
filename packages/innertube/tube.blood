@@ -1,0 +1,393 @@
+namespace innertube
+
+priv const PASSED_BY: [str; 14] = ["responseContext", "topbar", "header", "metadata", "microformat", "sidebar", "engagementPanels", "panels", "frameworkUpdates", "adSlotRenderer", "menu", "commentThreadRenderer", "replies", "chipBar"]
+priv const DEEPEST: u64 = 40
+
+@derive(std.Json)
+pub struct TubeFeed {
+    pub items: Vec<core.Video> = []
+    pub next: str = ""
+}
+
+@derive(Eq, std.Json)
+pub struct TubeTab { pub name: str = "", pub params: str = "" }
+
+@derive(Eq, std.Json)
+pub struct TubeHead {
+    pub id: str = ""
+    pub name: str = ""
+    pub face: str = ""
+    pub banner: str = ""
+    pub facts: str = ""
+    pub about: str = ""
+    pub tabs: Vec<TubeTab> = []
+}
+
+@derive(std.Json)
+pub struct TubeWatch {
+    pub video: core.Video = core.Video {}
+    pub views: str = ""
+    pub when: str = ""
+    pub likes: str = ""
+    pub fans: str = ""
+    pub talk: str = ""
+    pub ahead: TubeFeed = TubeFeed {}
+}
+
+fn seek(c: std.json.Cursor, key: str) -> Option<std.json.Cursor> {
+    let .Some(raw) = (try c.raw()).ok() else { return .None }
+    let name = "\"$key\":"
+    let at = std.bytes.find(raw, 0, raw.len, std.bytes.of_str(name).view_of())
+    if at >= raw.len { return .None }
+    document(raw[at + name.len()..raw.len])
+}
+
+fn seek_str(c: std.json.Cursor, holder: str, key: str) -> str { if seek(c, holder) is .Some(at) { read_str(at, key) } else { "" } }
+
+priv fn said(c: std.json.Cursor, keys: [str]) -> str {
+    for key in keys {
+        let .Some(at) = opt_obj(c, key) else { continue }
+        let text = join_runs(at).trim()
+        if !text.is_empty() { return text }
+    }
+    ""
+}
+
+priv fn owner_id(c: std.json.Cursor, keys: [str]) -> str {
+    for key in keys {
+        let .Some(at) = opt_obj(c, key) else { continue }
+        let id = seek_str(at, "browseEndpoint", "browseId")
+        if id.starts_with("UC") { return id }
+    }
+    ""
+}
+
+fn whole_url(url: str) -> str { if url.starts_with("//") { "https:$url" } else { url.clone() } }
+
+priv fn last_url(list: std.json.Cursor) -> str {
+    let url = ""
+    let cur = list
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(el) { url = read_str(el, "url") }
+    whole_url(url)
+}
+
+priv fn picture_in(c: std.json.Cursor, holder: str, list: str) -> str {
+    let .Some(at) = seek(c, holder) else { return "" }
+    if seek(at, list) is .Some(all) { last_url(all) } else { "" }
+}
+
+fn still_id(url: str) -> str {
+    if !url.contains("/vi/") { return "" }
+    url.split("/vi/")[1].split("/")[0].clone()
+}
+
+priv fn joined(parts: Vec<str>) -> str { std.text.join([p.clone() for p in parts if !p.is_empty()], " • ") }
+
+priv fn is_live(c: std.json.Cursor) -> bool {
+    let .Some(raw) = (try c.raw()).ok() else { return false }
+    let text = std.text.from_utf8_lossy(raw)
+    text.contains("BADGE_STYLE_TYPE_LIVE_NOW") || text.contains("THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE")
+}
+
+priv fn moving_in(c: std.json.Cursor, holder: str, list: str) -> str {
+    let url = picture_in(c, holder, list)
+    if url.starts_with("https://i.ytimg.com/an_webp/") { url } else { "" }
+}
+
+priv fn read_video(c: std.json.Cursor) -> core.Video {
+    let owners: [str; 4] = ["ownerText", "longBylineText", "shortBylineText", "bylineText"]
+    let length = said(c, ["lengthText"])
+    let facts = joined([said(c, ["shortViewCountText", "viewCountText"]), said(c, ["publishedTimeText"])])
+    core.Video {
+        id: read_str(c, "videoId")
+        title: said(c, ["title", "headline"])
+        by: said(c, owners)
+        by_id: owner_id(c, owners)
+        face: picture_in(c, "channelThumbnailSupportedRenderers", "thumbnails")
+        facts: if facts.is_empty() { said(c, ["metadataText", "videoInfo"]) } else { facts }
+        live: length.is_empty() && is_live(c)
+        length
+        about: snippet_of(c)
+        moving: moving_in(c, "movingThumbnailRenderer", "thumbnails")
+    }
+}
+
+priv fn snippet_of(c: std.json.Cursor) -> str {
+    let text = if seek(c, "snippetText") is .Some(at) { join_runs(at) } else { said(c, ["descriptionSnippet"]) }
+    text.replace("\n", " ").trim()
+}
+
+priv fn read_channel_item(c: std.json.Cursor) -> core.Video {
+    let counts: Vec<str> = [said(c, ["subscriberCountText"]), said(c, ["videoCountText"])]
+    core.Video {
+        id: read_str(c, "channelId")
+        kind: .Channel
+        title: said(c, ["title"])
+        face: picture_in(c, "thumbnail", "thumbnails")
+        facts: joined(counts)
+        about: snippet_of(c)
+    }
+}
+
+priv fn read_short(c: std.json.Cursor) -> core.Video {
+    let title = seek_str(c, "primaryText", "content")
+    let facts = seek_str(c, "secondaryText", "content")
+    if facts.is_empty() && seek(c, "secondRow") is .Some(row) { facts = seek_str(row, "text", "content") }
+    core.Video { id: seek_str(c, "reelWatchEndpoint", "videoId"), kind: .Short, title, facts }
+}
+
+priv fn read_part(part: std.json.Cursor) -> str {
+    let text = text_in(part, "text", "content").replace("\u{a0}", " ").trim()
+    let spoken = read_str(part, "accessibilityLabel")
+    if spoken.ends_with(" views") && !text.contains("view") { "$text views" } else { text }
+}
+
+priv fn read_line(row: std.json.Cursor) -> Vec<str> {
+    let out: Vec<str> = []
+    let .Some(parts) = opt_list(row, "metadataParts") else { return out }
+    let cur = parts
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(part) {
+        let text = read_part(part)
+        if !text.is_empty() && text != "View full playlist" { out.push(text) }
+    }
+    out
+}
+
+priv fn read_lines(c: std.json.Cursor) -> Vec<Vec<str>> {
+    let out: Vec<Vec<str>> = []
+    let .Some(rows) = seek(c, "metadataRows") else { return out }
+    let cur = rows
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(row) {
+        let parts = read_line(row)
+        if !parts.is_empty() { out.push(parts) }
+    }
+    out
+}
+
+priv fn lockup_kind(c: std.json.Cursor) -> Option<core.VideoKind> {
+    match read_str(c, "contentType") {
+        "LOCKUP_CONTENT_TYPE_VIDEO" => .Some(.Video)
+        "LOCKUP_CONTENT_TYPE_SHORT" => .Some(.Short)
+        "LOCKUP_CONTENT_TYPE_PLAYLIST" | "LOCKUP_CONTENT_TYPE_ALBUM" | "LOCKUP_CONTENT_TYPE_PODCAST" | "LOCKUP_CONTENT_TYPE_SHOW" => .Some(.List)
+        _ => .None
+    }
+}
+
+priv fn read_lockup(c: std.json.Cursor) -> core.Video {
+    let .Some(kind) = lockup_kind(c) else { return core.Video {} }
+    let .Some(meta) = reach_in(c, "metadata.lockupMetadataViewModel") else { return core.Video {} }
+    let lines = read_lines(meta)
+    let named = lines.len() > 1
+    let last: u64 = if named { 1 } else { 0 }
+    let badge = seek_str(c, "thumbnailBadgeViewModel", "text")
+    let live = is_live(c)
+    core.Video {
+        id: read_str(c, "contentId")
+        kind
+        title: text_in(meta, "title", "content")
+        by: if named { lines[0][0].clone() } else { "" }
+        by_id: owner_id(c, ["metadata"])
+        face: picture_in(meta, "avatarViewModel", "sources")
+        facts: if lines.is_empty() { "" } else { joined(lines[last]) }
+        length: if live { "" } else { badge }
+        art: if kind == .List { still_id(picture_in(c, "contentImage", "sources")) } else { "" }
+        moving: moving_in(c, "animatedThumbnailOverlayViewModel", "sources")
+        live
+    }
+}
+
+priv fn read_playlist(c: std.json.Cursor) -> core.Video {
+    core.Video {
+        id: read_str(c, "playlistId")
+        kind: .List
+        title: said(c, ["title"])
+        by: said(c, ["longBylineText", "shortBylineText"])
+        facts: said(c, ["videoCountText", "thumbnailText", "videoCountShortText"])
+        art: still_id(picture_in(c, "thumbnail", "thumbnails"))
+    }
+}
+
+priv fn read_guide_entry(c: std.json.Cursor) -> core.Video {
+    let id = text_in(c, "navigationEndpoint.browseEndpoint", "browseId")
+    let title = said(c, ["formattedTitle"])
+    if id.starts_with("VL") { return core.Video { id: id[2..id.len()].clone(), kind: .List, title } }
+    let face = picture_in(c, "thumbnail", "thumbnails")
+    if !id.starts_with("UC") || face.is_empty() { return core.Video {} }
+    core.Video { id, kind: .Channel, title, face }
+}
+
+priv fn is_endless(x: core.Video) -> bool { x.kind == .List && x.id.starts_with("RD") }
+
+priv fn TubeFeed.add(mut f: TubeFeed, x: core.Video) {
+    if x.id.is_empty() || x.title.is_empty() || is_endless(x) { return }
+    for old in f.items { if old.id == x.id { return } }
+    f.items.push(x.clone())
+}
+
+priv const VIDEO_KEYS: str = "|videoRenderer|videoCardRenderer|gridVideoRenderer|playlistVideoRenderer|compactVideoRenderer|"
+
+priv fn next_token(c: std.json.Cursor) -> str {
+    let at = seek(c, "innertubeCommand") ?? c
+    seek_str(at, "continuationCommand", "token")
+}
+
+priv fn TubeFeed.keep(mut f: TubeFeed, key: str, c: std.json.Cursor) -> bool {
+    match key {
+        "lockupViewModel" => f.add(read_lockup(c))
+        "shortsLockupViewModel" => f.add(read_short(c))
+        "channelRenderer" => f.add(read_channel_item(c))
+        _ => return f.keep_video(key, c)
+    }
+    true
+}
+
+priv fn TubeFeed.keep_video(mut f: TubeFeed, key: str, c: std.json.Cursor) -> bool {
+    let known = VIDEO_KEYS.contains("|$key|")
+    if known { f.add(read_video(c)) }
+    known || f.keep_own(key, c)
+}
+
+priv fn TubeFeed.keep_own(mut f: TubeFeed, key: str, c: std.json.Cursor) -> bool {
+    match key {
+        "gridPlaylistRenderer" | "playlistRenderer" => f.add(read_playlist(c))
+        "guideEntryRenderer" => f.add(read_guide_entry(c))
+        _ => return f.keep_next(key, c)
+    }
+    true
+}
+
+priv fn TubeFeed.keep_next(mut f: TubeFeed, key: str, c: std.json.Cursor) -> bool {
+    match key {
+        "continuationItemRenderer" => f.next = seek_str(c, "continuationCommand", "token")
+        "continuationItemViewModel" => if f.next.is_empty() { f.next = next_token(c) }
+        _ => return false
+    }
+    true
+}
+
+priv fn is_passed_by(key: str) -> bool {
+    for name in PASSED_BY { if name == key { return true } }
+    false
+}
+
+priv fn TubeFeed.gather_fields(mut f: TubeFeed, c: std.json.Cursor, depth: u64) {
+    let cur = c
+    while ((try cur.next_field()).ok() ?? .None) is .Some(field) {
+        let key = std.text.from_utf8_lossy(field.key_raw)
+        if is_passed_by(key) || f.keep(key, field.value) { continue }
+        f.gather(field.value, depth + 1)
+    }
+}
+
+priv fn TubeFeed.gather(mut f: TubeFeed, c: std.json.Cursor, depth: u64) {
+    if depth > DEEPEST { return }
+    let .Some(kind) = (try c.kind()).ok() else { return }
+    if kind == .Object { return f.gather_fields(c, depth) }
+    if kind != .Array { return }
+    let cur = c
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(el) { f.gather(el, depth + 1) }
+}
+
+fn feed_in(c: std.json.Cursor) -> TubeFeed {
+    let f = TubeFeed {}
+    f.gather(c, 0)
+    f
+}
+
+pub fn parse_tube_feed(raw: [u8]) -> Option<TubeFeed> {
+    let .Some(root) = document(raw) else { return .None }
+    if !has_any(root, ["contents", "onResponseReceivedCommands", "onResponseReceivedActions", "onResponseReceivedEndpoints"]) { return .None }
+    .Some(feed_in(root))
+}
+
+pub fn parse_tube_more(raw: [u8]) -> Option<TubeFeed> {
+    if parse_tube_feed(raw) is .Some(feed) { return .Some(feed) }
+    let .Some(root) = document(raw) else { return .None }
+    if has_any(root, ["responseContext"]) && !has_any(root, ["error"]) { .Some(TubeFeed {}) } else { .None }
+}
+
+pub fn parse_tube_guide(raw: [u8]) -> Option<TubeFeed> {
+    let .Some(root) = document(raw) else { return .None }
+    if opt_list(root, "items") is .None { return .None }
+    .Some(feed_in(root))
+}
+
+priv fn read_tab(el: std.json.Cursor) -> Option<TubeTab> {
+    let .Some(tab) = opt_obj(el, "tabRenderer") else { return .None }
+    let name = read_str(tab, "title")
+    let wanted: [str; 4] = ["Videos", "Shorts", "Live", "Playlists"]
+    for x in wanted { if x == name { return .Some(TubeTab { name, params: text_in(tab, "endpoint.browseEndpoint", "params") }) } }
+    .None
+}
+
+priv fn read_tabs(root: std.json.Cursor) -> Vec<TubeTab> {
+    let out: Vec<TubeTab> = []
+    let .Some(list) = reach_in(root, "contents.twoColumnBrowseResultsRenderer.tabs") else { return out }
+    let cur = list
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(el) {
+        if read_tab(el) is .Some(tab) { out.push(tab) }
+    }
+    out
+}
+
+priv fn head_facts(head: std.json.Cursor) -> str {
+    let all: Vec<str> = []
+    for line in read_lines(head) { for part in line { all.push(part.clone()) } }
+    joined(all)
+}
+
+pub fn parse_tube_head(raw: [u8], id: str) -> TubeHead {
+    let .Some(root) = document(raw) else { return TubeHead { id: id.clone() } }
+    let about = text_in(root, "metadata.channelMetadataRenderer", "description")
+    let name = text_in(root, "metadata.channelMetadataRenderer", "title")
+    let tabs = read_tabs(root)
+    let .Some(head) = reach_in(root, "header.pageHeaderRenderer.content.pageHeaderViewModel") else { return TubeHead { id: id.clone(), name, about, tabs } }
+    TubeHead {
+        id: id.clone()
+        name: if name.is_empty() { seek_str(head, "text", "content") } else { name }
+        face: picture_in(head, "avatarViewModel", "sources")
+        banner: picture_in(head, "imageBannerViewModel", "sources")
+        facts: head_facts(head)
+        about
+        tabs
+    }
+}
+
+priv fn read_partners(owner: std.json.Cursor, mut w: TubeWatch) {
+    w.video.face = picture_in(owner, "avatarStack", "sources")
+    let .Some(first) = seek(owner, "listItemViewModel") else { w.video.by = seek_str(owner, "attributedTitle", "content"); return }
+    w.video.by = text_in(first, "title", "content")
+    for part in text_in(first, "subtitle", "content").split(" • ") {
+        if part.contains("subscriber") { w.fans = part.replace("\u{2068}", "").replace("\u{2069}", "") }
+    }
+}
+
+priv fn read_owner(c: std.json.Cursor, mut w: TubeWatch) {
+    if seek(c, "videoOwnerRenderer") is .Some(owner) {
+        w.video.by = said(owner, ["title"])
+        w.video.by_id = owner_id(owner, ["title", "navigationEndpoint"])
+        w.video.face = picture_in(owner, "thumbnail", "thumbnails")
+        w.fans = said(owner, ["subscriberCountText"])
+        if w.video.by.is_empty() { read_partners(owner, mut w) }
+    }
+    w.video.about = seek_str(c, "attributedDescription", "content")
+}
+
+priv fn read_facts(c: std.json.Cursor, mut w: TubeWatch) {
+    w.video.title = said(c, ["title"])
+    w.views = if seek(c, "videoViewCountRenderer") is .Some(at) { said(at, ["viewCount"]) } else { "" }
+    w.when = said(c, ["relativeDateText", "dateText"])
+    if seek(c, "defaultButtonViewModel") is .Some(at) { w.likes = seek_str(at, "buttonViewModel", "title") }
+}
+
+pub fn parse_tube_watch(raw: [u8], id: str) -> Option<TubeWatch> {
+    let .Some(root) = document(raw) else { return .None }
+    let .Some(main) = reach_in(root, "contents.twoColumnWatchNextResults.results") else { return .None }
+    let w = TubeWatch {}
+    w.video.id = id.clone()
+    if seek(main, "videoPrimaryInfoRenderer") is .Some(at) { read_facts(at, mut w) }
+    if seek(main, "videoSecondaryInfoRenderer") is .Some(at) { read_owner(at, mut w) }
+    if seek(main, "continuationItemRenderer") is .Some(at) { w.talk = seek_str(at, "continuationCommand", "token") }
+    if reach_in(root, "contents.twoColumnWatchNextResults.secondaryResults") is .Some(at) { w.ahead = feed_in(at) }
+    .Some(move w)
+}

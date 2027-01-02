@@ -1,0 +1,94 @@
+namespace core
+
+pub fn is_pick_msg(msg: Msg) -> bool {
+    msg is .OpenCard(_) | .PlayListAt { .. } | .SkipAhead(_) | .SeekTo(_) | .SetVolume(_) | .SetSpeed(_) | .ToggleLike(_)
+}
+
+pub fn on_pick(mut s: State, move msg: Msg) {
+    match move msg {
+        .OpenCard(card) => open_card(mut s, move card)
+        .PlayListAt { tracks, at } => play_list_at(mut s, move tracks, at)
+        .SkipAhead(count) => skip_ahead(mut s, count)
+        other => on_level(mut s, move other)
+    }
+}
+
+priv fn on_level(mut s: State, move msg: Msg) {
+    match move msg {
+        .SeekTo(ms) => seek_to(mut s, ms)
+        .SetVolume(volume) => set_volume(mut s, volume)
+        .SetSpeed(percent) => set_speed(mut s, percent)
+        .ToggleLike(idx) => press_like(mut s, idx)
+        _ => {}
+    }
+}
+
+fn open_card(mut s: State, move card: Card) {
+    s.page = .Mix
+    s.selected = 0
+    s.search_editing = false
+    if s.lib.mix.card.id == card.id && !s.lib.mix.tracks.is_empty() { return }
+    s.lib.mix = Mix { card: move card, tracks: [], loading: true }
+}
+
+fn play_list_at(mut s: State, move tracks: Vec<u32>, at: u64) {
+    if at >= tracks.len() { return }
+    let first = tracks[at]
+    s.lib.mix.queued = false
+    s.queue.start(move tracks, at)
+    request_track_play(mut s, first)
+    prefetch_upcoming(mut s)
+}
+
+priv fn skip_ahead(mut s: State, count: u64) {
+    let .Some(idx) = s.queue.skip_ahead(count) else { return }
+    request_track_play(mut s, idx)
+    prefetch_upcoming(mut s)
+}
+
+priv fn seek_to(mut s: State, ms: u64) {
+    if s.play.track is .None { return }
+    s.play.pos_ms = s.place_for(ms)
+    s.orders.push(.SeekMs(s.play.pos_ms))
+}
+
+priv fn set_volume(mut s: State, volume: u8) {
+    s.play.volume = std.num.min(volume, 100u8)
+    s.play.muted = false
+    s.orders.push(.SetVolume { volume: s.play.volume, muted: false })
+}
+
+priv fn set_speed(mut s: State, percent: u32) {
+    s.play.speed = std.num.clamp(percent, 25u32, 200u32)
+    if s.tube.on { s.orders.push(.SetSpeed(s.play.speed)) }
+}
+
+priv fn without_likes(cards: Vec<Card>) -> Vec<Card> { [c.clone() for c in cards if c.id != "LM"] }
+
+pub fn on_cards(mut s: State, move msg: Msg) {
+    match move msg {
+        .MixLoaded { id, tracks } => on_mix_loaded(mut s, id, move tracks)
+        .MixMore { id, tracks } => on_mix_more(mut s, id, move tracks)
+        .LibraryLoaded { cards } => if s.account == .In { s.lib.own = without_likes(cards) }
+        other => on_likes(mut s, move other)
+    }
+}
+
+priv fn on_mix_loaded(mut s: State, id: str, move tracks: Vec<Track>) {
+    if s.lib.mix.card.id != id { return }
+    let ids: Vec<u32> = []
+    for t in move tracks { ids.push(s.lib.intern(move t)) }
+    s.lib.mix.tracks = move ids
+    s.lib.mix.loading = false
+    s.clamp_selection()
+}
+
+priv fn on_mix_more(mut s: State, id: str, move tracks: Vec<Track>) {
+    if s.lib.mix.card.id != id { return }
+    let ids: Vec<u32> = []
+    for t in move tracks { ids.push(s.lib.intern(move t)) }
+    for idx in ids { s.lib.mix.tracks.push(idx) }
+    if !s.lib.mix.queued { return }
+    s.queue.extend(ids)
+    prefetch_upcoming(mut s)
+}

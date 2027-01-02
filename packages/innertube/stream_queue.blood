@@ -1,0 +1,196 @@
+namespace innertube
+
+priv struct Turn {
+    id: str
+    stop: std.sync.WaitFlag
+    begun: std.sync.Atomic<bool>
+    done: std.sync.Atomic<bool>
+}
+
+priv fn open_turn(id: str) -> std.sync.Shared<Turn> {
+    std.sync.Shared.new(Turn { id: id.clone(), stop: std.sync.WaitFlag.new(), begun: std.sync.Atomic.new(false), done: std.sync.Atomic.new(false) })
+}
+
+priv fn close_turn(move turn: std.sync.Shared<Turn>) {
+    std.sync.Shared.release_with(move turn) { move t =>
+        let Turn { stop, .. } = move t
+        std.sync.WaitFlag.close(move stop)
+    }
+}
+
+priv fn Turn.wanted(t: Turn, id: str) -> bool { t.id == id && !t.stop.is_set() && !t.done.load(.Acquire) }
+
+priv enum StreamJob {
+    Session(Account),
+    Resolve { turn: std.sync.Shared<Turn>, track: Option<u32> },
+}
+
+pub struct StreamQueue {
+    priv jobs: std.sync.Channel<StreamJob>
+    priv current: std.sync.Mutex<std.sync.Shared<Turn>>
+    priv guest: std.sync.Shared<std.sync.Mutex<str>>
+}
+
+pub fn StreamQueue.new() -> StreamQueue {
+    StreamQueue.with_guest(std.sync.Shared.new_mutex<str>(""))
+}
+
+priv fn StreamQueue.with_guest(move guest: std.sync.Shared<std.sync.Mutex<str>>) -> StreamQueue {
+    StreamQueue { jobs: std.sync.Channel.unbounded(), current: std.sync.Mutex.new(open_turn("")), guest }
+}
+
+priv fn discard_job(move job: StreamJob) {
+    match move job {
+        .Resolve { turn, .. } => close_turn(move turn)
+        .Session(_) => {}
+    }
+}
+
+pub fn StreamQueue.release(move q: StreamQueue) {
+    let StreamQueue { jobs, current, guest } = move q
+    jobs.close_drain { move item => discard_job(move item) }
+    close_turn(std.sync.Mutex.into_inner(move current))
+    std.sync.Shared.release_with(move guest) { move m => let _ = std.sync.Mutex.into_inner(move m) }
+}
+
+pub fn StreamQueue.cancel(q: StreamQueue) {
+    q.current.with { mut held => held.with { t => t.stop.notify_all() } }
+}
+
+pub fn StreamQueue.close(q: StreamQueue) {
+    q.cancel()
+    std.sync.Channel.close(q.jobs)
+}
+
+priv fn StreamQueue.send(q: StreamQueue, move job: StreamJob) {
+    match q.jobs.try_send(move job) {
+        .Ok => {}
+        .Err(.Closed { item }) | .Err(.Full { item }) => discard_job(move item)
+    }
+}
+
+pub fn StreamQueue.session(q: StreamQueue, account: Account) { q.send(.Session(account.clone())) }
+
+priv fn next_turn(mut held: std.sync.Shared<Turn>, id: str) -> Option<std.sync.Shared<Turn>> {
+    if held.with({ t => t.wanted(id) }) { return .None }
+    held.with { t => t.stop.notify_all() }
+    close_turn(std.mem.replace(mut held, open_turn(id)))
+    .Some(held.share())
+}
+
+pub fn StreamQueue.request(q: StreamQueue, id: str, track: Option<u32>) {
+    let .Some(turn) = q.current.with { mut held => next_turn(mut held, id) } else { return }
+    q.send(.Resolve { turn, track })
+}
+
+priv fn StreamQueue.promotes(q: StreamQueue, id: str) -> bool {
+    q.current.with { mut held => held.with { t =>
+        if !t.wanted(id) { return false }
+        if t.begun.load(.Acquire) { return true }
+        t.stop.notify_all()
+        false
+    } }
+}
+
+priv fn failure(id: str, track: Option<u32>, e: Error) -> Vec<core.Msg> {
+    let .Some(track_idx) = track else { return [.PrefetchFailed(id.clone())] }
+    if e is .Cancelled { [] } else { [.StreamFailed { track_idx, reason: e.message() }] }
+}
+
+priv fn Turn.run(t: Turn, mut desk: Desk, track: Option<u32>) -> Vec<core.Msg> needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Process, std.tasks.Tasks, JscUnlock, SixLine } {
+    t.begun.store(true, .Release)
+    if t.stop.is_set() { return failure(t.id, track, .Cancelled) }
+    let found = try desk.resolve_with(t.id, t.stop, RESOLVE_BUDGET_NS)
+    t.done.store(true, .Release)
+    match found {
+        .Ok(info) => [.StreamResolved { track_idx: track ?? 0xffff_ffffu32, video_id: t.id.clone(), info }]
+        .Err(e) => failure(t.id, track, e)
+    }
+}
+
+priv fn do_job(mut desk: Desk, move job: StreamJob) -> Vec<core.Msg> needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Process, std.tasks.Tasks, JscUnlock, SixLine } {
+    match move job {
+        .Session(account) => {
+            desk.seat(account)
+            []
+        }
+        .Resolve { turn, track } => {
+            let news = turn.with { t => t.run(mut desk, track) }
+            close_turn(move turn)
+            news
+        }
+    }
+}
+
+priv fn StreamQueue.pull_guest(q: StreamQueue, mut desk: Desk) {
+    if !desk.guest.is_empty() { return }
+    desk.guest = std.sync.Shared.with_mutex<str, str>(q.guest, { (mut g: str) -> str => g.clone() })
+}
+
+priv fn StreamQueue.push_guest(q: StreamQueue, guest: str) {
+    if guest.is_empty() { return }
+    std.sync.Shared.with_mutex<str, ()>(q.guest, { (mut g: str) -> () => g = guest.clone() })
+}
+
+pub fn StreamQueue.greet(q: StreamQueue, mut desk: Desk) needs { http.Client } {
+    q.pull_guest(mut desk)
+    if desk.guest.is_empty() { desk.greet() }
+    q.push_guest(desk.guest)
+}
+
+pub fn StreamQueue.next(q: StreamQueue, mut desk: Desk) -> Option<Vec<core.Msg>> needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Process, std.tasks.Tasks, JscUnlock, SixLine } {
+    let .Some(job) = (try q.jobs.recv()).ok() else { return .None }
+    q.pull_guest(mut desk)
+    let was: core.Plan = if job is .Session(_) { .Unknown } else { desk.plan }
+    let results = do_job(mut desk, move job)
+    q.push_guest(desk.guest)
+    if desk.plan == was { return .Some(move results) }
+    let news: Vec<core.Msg> = [.PlanFound(desk.plan)]
+    for msg in move results { news.push(move msg) }
+    .Some(move news)
+}
+
+pub struct StreamLanes {
+    pub now: StreamQueue
+    pub ahead: StreamQueue
+}
+
+pub fn StreamLanes.new() -> StreamLanes {
+    let shared = std.sync.Shared.new_mutex<str>("")
+    StreamLanes { now: StreamQueue.with_guest(shared.share()), ahead: StreamQueue.with_guest(move shared) }
+}
+
+pub fn StreamLanes.release(move l: StreamLanes) {
+    let StreamLanes { now, ahead } = move l
+    StreamQueue.release(move now)
+    StreamQueue.release(move ahead)
+}
+
+pub fn StreamLanes.close(l: StreamLanes) {
+    l.now.close()
+    l.ahead.close()
+}
+
+pub fn StreamLanes.session(l: StreamLanes, account: Account) {
+    l.now.session(account)
+    l.ahead.session(account)
+}
+
+priv fn StreamLanes.play(l: StreamLanes, track_idx: u32, id: str) {
+    if l.ahead.promotes(id) { l.now.cancel() } else { l.now.request(id, .Some(track_idx)) }
+}
+
+priv fn StreamLanes.cancel(l: StreamLanes) {
+    l.now.cancel()
+    l.ahead.cancel()
+}
+
+pub fn StreamLanes.takes(l: StreamLanes, ask: core.Ask) -> bool {
+    match ask {
+        .ResolveAndPlay { track_idx, video_id } => l.play(track_idx, video_id)
+        .Prefetch { video_id } => l.ahead.request(video_id, .None)
+        .DropStream => l.cancel()
+        _ => return false
+    }
+    true
+}

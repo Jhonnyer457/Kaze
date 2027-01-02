@@ -1,0 +1,79 @@
+namespace innertube
+
+fn is_airable(mime: str) -> bool { mime.starts_with("audio/mp4") || mime.contains("\"avc1") }
+
+fn air_of(f: std.json.Cursor) -> core.Air {
+    core.Air { step_ms: read_u64(f, "targetDurationSec") * 1000, back_ms: read_u64(f, "maxDvrDurationSec") * 1000 }
+}
+
+fn read_flag(c: std.json.Cursor, name: str) -> bool {
+    let .Some(at) = opt_obj(c, name) else { return false }
+    (try at.as_bool()).ok() ?? false
+}
+
+fn about_flag(raw: [u8], name: str) -> bool {
+    let .Some(about) = opt_obj(std.json.Cursor.new(raw), "videoDetails") else { return false }
+    read_flag(about, name)
+}
+
+fn is_on_air(raw: [u8]) -> bool { about_flag(raw, "isLive") }
+
+fn has_just_ended(raw: [u8], url: str) -> bool { about_flag(raw, "isPostLiveDvr") && stream_size(url) == 0 }
+
+fn settle_air(raw: [u8], air: core.Air) -> core.Air {
+    if !is_on_air(raw) { return core.Air { step_ms: if air.over { air.step_ms } else { 0 }, over: air.over } }
+    core.Air { back_ms: if about_flag(raw, "isLiveDvrEnabled") { air.back_ms } else { 0 }, ..air }
+}
+
+priv fn head_request(info: core.StreamInfo) -> http.ClientRequest fails { http.InvalidHeader } {
+    http.ClientRequest.get(info.url)
+        .with_header("User-Agent", info.user_agent)?
+        .with_header("Range", "bytes=0-1")?
+        .with_timeout(http.ClientTimeout { total_ms: 12_000 })
+}
+
+priv fn number_in(resp: http.ClientResponse, name: str) -> Option<u64> { (try std.num.parse_u64(resp.header(name) ?? "")).ok() }
+
+fn tuned(info: core.StreamInfo, piece: u64, at_ms: u64) -> core.StreamInfo {
+    let out = info.clone()
+    out.air.at_ms = at_ms
+    out.url = "${info.url}#air=$piece,$at_ms,${info.air.step_ms}"
+    out
+}
+
+priv fn ask_head(info: core.StreamInfo) -> (u64, u64) needs { http.Client } fails { Error } {
+    let .Some(req) = (try head_request(info)).ok() else { fail Error.Http { detail: "stream refused" } }
+    let .Some(resp) = (try http.Client.execute(req)).ok() else { fail Error.Http { detail: "live stream did not answer" } }
+    let .Some(piece) = number_in(resp, "X-Head-Seqnum") else { fail Error.Http { detail: "stream refused" } }
+    let .Some(at_ms) = number_in(resp, "X-Head-Time-Millis") else { fail Error.Http { detail: "stream refused" } }
+    (piece, at_ms)
+}
+
+fn wound_up(info: core.StreamInfo, last: u64, at_ms: u64) -> core.StreamInfo {
+    let out = info.clone()
+    let step = std.num.max((at_ms + last / 2) / std.num.max(last, 1), 1)
+    out.air = core.Air { at_ms, step_ms: step, over: true }
+    out.duration_ms = at_ms + step
+    out.url = "${info.url}#air=$last,$at_ms,$step,1"
+    out
+}
+
+priv fn wind_up(info: core.StreamInfo) -> core.StreamInfo needs { http.Client } fails { Error } {
+    let first = core.StreamInfo { url: "${info.url}&sq=0", user_agent: info.user_agent.clone() }
+    let (last, at_ms) = ask_head(first) catch {
+        Error.Http { .. } => ask_head(first)?
+        other => fail other
+    }
+    wound_up(info, last, at_ms)
+}
+
+pub fn tune_in(info: core.StreamInfo) -> core.StreamInfo needs { http.Client } fails { Error } {
+    if info.air.over { return wind_up(info)? }
+    if !info.air.on() { return info.clone() }
+    let (piece, at_ms) = ask_head(info)?
+    let (newer, later_ms) = ask_head(info) catch {
+        Error.Http { .. } => return tuned(info, piece, at_ms)
+        other => fail other
+    }
+    if later_ms > at_ms { tuned(info, newer, later_ms) } else { tuned(info, piece, at_ms) }
+}

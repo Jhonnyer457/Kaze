@@ -1,0 +1,195 @@
+namespace core
+
+@derive(Copy, Eq, Show, std.Json)
+pub enum RepeatMode {
+    Off,
+    All,
+    One,
+}
+
+@derive(Copy, Eq, Show, std.Json)
+pub enum Page {
+    Home,
+    Search,
+    Liked,
+    Playlist { idx: u32 },
+    Mix,
+    Saved,
+}
+
+@derive(Copy, Eq, Show, std.Json)
+pub enum Drawer {
+    Hidden,
+    Now,
+    Queue,
+    Lyrics,
+}
+
+@derive(Copy, Eq, Show)
+pub enum PlayStatus {
+    Stopped,
+    Loading,
+    Playing,
+    Paused,
+    Ended,
+    Failed,
+}
+
+@derive(Copy, Eq, Show)
+pub enum Account {
+    Off,
+    Out,
+    Waiting,
+    In,
+}
+
+@derive(Copy, Eq, Show)
+pub enum Plan {
+    Unknown,
+    Free,
+    Premium,
+}
+
+@derive(Eq, std.Json)
+pub struct Profile {
+    pub name: str = ""
+    pub handle: str = ""
+    pub photo_url: str = ""
+}
+
+@derive(Eq, std.Json)
+pub struct Channel {
+    pub page_id: str = ""
+    pub who: Profile = Profile {}
+}
+
+@derive(Copy, Eq, Show)
+pub enum Likes {
+    Local,
+    Loading,
+    Synced,
+    Failed,
+}
+
+@derive(Eq, std.Json)
+pub struct Track {
+    pub id: str = ""
+    pub title: str = ""
+    pub artist: str = ""
+    pub album: str = ""
+    pub duration_ms: u64 = 0
+    pub cover_url: str = ""
+}
+
+@derive(Eq, std.Json)
+pub struct Card {
+    pub id: str = ""
+    pub title: str = ""
+    pub by: str = ""
+    pub cover_url: str = ""
+}
+
+@derive(Copy, Eq, Show, std.Json)
+pub enum Shape {
+    Cards,
+    Songs,
+    Dial,
+}
+
+@derive(Eq, std.Json)
+pub enum Pick {
+    Song(Track),
+    Card(Card),
+}
+
+@derive(Eq, std.Json)
+pub struct Feed {
+    pub title: str = ""
+    pub note: str = ""
+    pub shape: Shape = .Cards
+    pub picks: Vec<Pick> = []
+}
+
+@derive(Eq, std.Json)
+pub struct Mood {
+    pub name: str = ""
+    pub key: str = ""
+}
+
+@derive(Eq)
+pub struct Mix {
+    pub card: Card = Card {}
+    pub tracks: Vec<u32> = []
+    pub loading: bool = false
+    pub queued: bool = false
+}
+
+@derive(Eq)
+pub enum Item {
+    Song(u32),
+    Card(Card),
+}
+
+@derive(Eq)
+pub struct Shelf {
+    pub title: str = ""
+    pub note: str = ""
+    pub shape: Shape = .Cards
+    pub items: Vec<Item> = []
+}
+
+@derive(Eq, std.Json)
+pub struct Playlist {
+    pub name: str = ""
+    pub tracks: Vec<u32> = []
+}
+
+@derive(Eq, std.Json)
+pub struct StreamInfo {
+    pub url: str = ""
+    pub user_agent: str = ""
+    pub mime: str = ""
+    pub bitrate: u64 = 0
+    pub duration_ms: u64 = 0
+    pub expires_at_s: u64 = 0
+    pub from_fallback: bool = false
+    pub air: Air = Air {}
+}
+
+@derive(Eq, std.Json)
+pub struct LyricLine {
+    pub at_ms: u64 = 0
+    pub text: str = ""
+}
+
+@derive(Eq, std.Json)
+pub struct LyricsResult {
+    pub video_id: str = ""
+    pub text: str = ""
+    pub lines: Vec<LyricLine> = []
+    pub source: str = ""
+}
+
+pub fn format_clock(ms: u64) -> str {
+    let total_s = ms / 1000
+    let mins = total_s / 60
+    let secs = total_s % 60
+    if secs < 10 {
+        "$mins:0$secs"
+    } else {
+        "$mins:$secs"
+    }
+}
+
+pub fn parse_duration_ms(raw: str) -> u64 {
+    let parts = raw.trim().split(":")
+    if parts.len() < 2 || parts.len() > 3 {
+        return 0
+    }
+    let total_s: u64 = 0
+    for part in parts {
+        let seg = (try std.num.parse_u64(part)).ok() ?? return 0
+        total_s = total_s * 60 + seg
+    }
+    total_s * 1000
+}

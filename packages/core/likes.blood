@@ -1,0 +1,164 @@
+namespace core
+
+pub fn is_likes_msg(msg: Msg) -> bool {
+    msg is .AccountChanged(_) | .PlanFound(_) | .ProfileFound(_) | .LikesLoaded { .. } | .LikesFresh { .. } | .LikesFailed | .LikeSaved { .. }
+}
+
+pub fn on_likes(mut s: State, move msg: Msg) {
+    if msg is .PlanFound(plan) { return on_plan(mut s, plan) }
+    if msg is .ProfileFound(profile) { return on_profile(mut s, profile) }
+    on_list(mut s, move msg)
+}
+
+priv fn on_list(mut s: State, move msg: Msg) {
+    match move msg {
+        .AccountChanged(account) => on_account(mut s, account)
+        .LikesLoaded { tracks, start, done } => on_page(mut s, move tracks, start, done)
+        .LikesFresh { tracks } => on_fresh(mut s, move tracks)
+        .LikeSaved { video_id, liked, ok } => on_saved(mut s, video_id, liked, ok)
+        _ => on_failed(mut s)
+    }
+}
+
+priv fn on_account(mut s: State, account: Account) {
+    s.account = account
+    s.mood = ""
+    if account == .Out {
+        s.channels = []
+        s.channel = ""
+        forget_member(mut s)
+    } else if account == .In && s.lib.likes == .Local {
+        s.lib.kept = std.mem.replace(mut s.lib.liked, [])
+        load_likes(mut s)
+    }
+    s.clamp_selection()
+}
+
+fn forget_member(mut s: State) {
+    s.profile = Profile {}
+    s.lib.own = []
+    on_plan(mut s, .Unknown)
+    if s.lib.likes == .Local { return }
+    s.lib.liked = std.mem.replace(mut s.lib.kept, [])
+    s.lib.ratings = Map.new()
+    s.lib.likes = .Local
+}
+
+priv fn on_profile(mut s: State, profile: Profile) {
+    if s.account == .In { s.profile = profile.clone() }
+}
+
+priv fn on_plan(mut s: State, plan: Plan) {
+    if s.plan == plan { return }
+    s.plan = plan
+    let playing = s.now_id()
+    let kept = s.stream_cache.remove(playing)
+    s.stream_cache = Map.new()
+    if kept is .Some(entry) { s.stream_cache.insert(playing, move entry) }
+    if plan != .Unknown { prefetch_upcoming(mut s) }
+}
+
+priv fn load_likes(mut s: State) {
+    s.lib.likes = .Loading
+    s.asks.push(.LoadLikes { fresh: false })
+}
+
+pub fn refresh_likes(mut s: State) {
+    if s.lib.likes == .Failed {
+        load_likes(mut s)
+    } else if s.lib.likes == .Synced {
+        s.asks.push(.LoadLikes { fresh: true })
+    }
+}
+
+priv fn on_page(mut s: State, move tracks: Vec<Track>, start: bool, done: bool) {
+    if s.lib.likes == .Local { return }
+    if start { s.lib.liked = [] }
+    for t in move tracks {
+        let idx = s.lib.intern(move t)
+        if !s.lib.liked.contains(idx) { s.lib.liked.push(idx) }
+    }
+    s.lib.likes = if done { .Synced } else { .Loading }
+    s.clamp_selection()
+}
+
+priv fn on_fresh(mut s: State, move tracks: Vec<Track>) {
+    if s.lib.likes == .Local { return }
+    let next: Vec<u32> = []
+    for t in move tracks {
+        let idx = s.lib.intern(move t)
+        if !s.lib.liked.contains(idx) { next.push(idx) }
+    }
+    for idx in s.lib.liked { next.push(idx) }
+    s.lib.liked = move next
+}
+
+priv fn on_saved(mut s: State, video_id: str, liked: bool, ok: bool) {
+    let .Some(idx) = s.lib.by_id.lookup(video_id) else { return }
+    let .Some(rating) = s.lib.ratings.remove(video_id) else { return }
+    rating.waiting -= 1
+    if ok { rating.confirmed = liked }
+    if rating.waiting > 0 { return s.lib.ratings.insert(video_id.clone(), move rating) }
+    s.lib.set_like(idx, rating.confirmed)
+    if s.page == .Liked { s.clamp_selection() }
+    if rating.confirmed != liked { s.toast = "YouTube Music did not save that. Try again" }
+}
+
+priv fn on_failed(mut s: State) {
+    if s.lib.likes == .Local { return }
+    s.lib.likes = .Failed
+    s.toast = "Your YouTube Music likes would not load"
+}
+
+pub fn Library.is_liked(lib: Library, idx: u32) -> bool {
+    lib.liked.contains(idx)
+}
+
+priv fn Library.add_like(mut lib: Library, idx: u32) {
+    if lib.likes == .Local { return lib.liked.push(idx) }
+    let next: Vec<u32> = [idx]
+    for x in lib.liked { next.push(x) }
+    lib.liked = move next
+}
+
+pub fn Library.set_like(mut lib: Library, idx: u32, on: bool) {
+    if lib.is_liked(idx) == on { return }
+    if on { lib.add_like(idx) } else { lib.liked = [x for x in lib.liked if x != idx] }
+    if lib.likes == .Local { lib.note_edit(idx, on) }
+    lib.rev += 1
+}
+
+priv fn Library.note_edit(mut lib: Library, idx: u32, on: bool) {
+    lib.edits.insert(lib.tracks[idx.to_u64()].id.clone(), on)
+    lib.unsaved = true
+}
+
+priv fn Library.expect_rating(mut lib: Library, video_id: str, liked: bool) {
+    let rating = lib.ratings.remove(video_id) ?? Rating { confirmed: !liked }
+    rating.waiting += 1
+    lib.ratings.insert(video_id.clone(), move rating)
+}
+
+pub fn Library.toggle_like(mut lib: Library, idx: u32) -> bool {
+    let on = !lib.is_liked(idx)
+    lib.set_like(idx, on)
+    on
+}
+
+pub fn Library.local_likes(lib: Library) -> Vec<u32> {
+    if lib.likes == .Local { lib.liked.clone() } else { lib.kept.clone() }
+}
+
+pub fn press_like(mut s: State, idx: u32) {
+    let .Some(t) = s.lib.tracks.get_view(idx.to_u64()) else { return }
+    let video_id = t.id.clone()
+    let liked = s.lib.toggle_like(idx)
+    if s.page == .Liked { s.clamp_selection() }
+    if s.lib.likes == .Local {
+        s.toast = if liked { "Added to Liked Songs" } else { "Removed from Liked Songs" }
+    } else {
+        s.toast = if liked { "Liked on YouTube Music" } else { "Like removed on YouTube Music" }
+        s.lib.expect_rating(video_id, liked)
+        s.asks.push(.Rate { video_id, liked })
+    }
+}

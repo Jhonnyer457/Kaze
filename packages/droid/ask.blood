@@ -1,0 +1,127 @@
+namespace droid
+
+@derive(Eq, std.Json)
+pub struct Ask {
+    pub op: str = ""
+    pub id: str = ""
+    pub text: str = ""
+    pub params: str = ""
+    pub next: str = ""
+    pub cookie: str = ""
+    pub page_id: str = ""
+    pub guest: str = ""
+    pub on: bool = false
+    pub tallest: u64 = 1080
+}
+
+pub fn Ask.account(a: Ask) -> innertube.Account {
+    let who = innertube.Account.from_cookie(a.cookie)
+    who.page_id = a.page_id.clone()
+    who
+}
+
+@derive(std.Json)
+priv struct Page { head: innertube.TubeHead = innertube.TubeHead {}, feed: innertube.TubeFeed = innertube.TubeFeed {} }
+
+@derive(std.Json)
+priv struct Reel { guest: str = "", film: innertube.Film = innertube.Film {} }
+
+@derive(std.Json)
+priv struct Sound { guest: str = "", stream: core.StreamInfo = core.StreamInfo {} }
+
+priv fn find_film(a: Ask) -> str needs { http.Client, innertube.SixLine, std.tasks.Tasks } fails { innertube.Error } {
+    if a.params == "quick" {
+        if (try innertube.glimpse_film(a.guest, a.id, a.tallest)).ok() is .Some(film) { return std.json.encode(Reel { guest: a.guest.clone(), film }) }
+    }
+    let guest = a.guest.clone()
+    let film = innertube.resolve_film(mut guest, a.id, a.tallest)?
+    std.json.encode(Reel { guest, film })
+}
+
+priv fn find_sound(a: Ask) -> str needs { http.Client, innertube.SixLine, std.tasks.Tasks, std.sys.Process } fails { innertube.Error } {
+    if a.params == "quick" {
+        if (try innertube.glimpse_stream(a.guest, a.id)).ok() is .Some(stream) { return std.json.encode(Sound { guest: a.guest.clone(), stream }) }
+    }
+    let guest = a.guest.clone()
+    let stream = innertube.resolve_stream(mut guest, a.id)?
+    std.json.encode(Sound { guest, stream })
+}
+
+priv fn kind_of(name: str) -> innertube.Kind {
+    match name { "artists" => .Artists, "albums" => .Albums, _ => .Playlists }
+}
+
+priv fn find_songs(a: Ask) -> str needs { http.Client, std.sys.Clock } fails { innertube.Error } {
+    match a.op {
+        "songs" => std.json.encode(innertube.search_songs(a.text)?)
+        "cards" => std.json.encode(innertube.search_cards(a.text, kind_of(a.params))?)
+        "mix" => std.json.encode(innertube.fetch_mix(a.account(), a.id)?)
+        "mix_more" => std.json.encode(innertube.fetch_more_songs(a.account(), a.next)?)
+        _ => fail innertube.change_in("the request ${a.op}")
+    }
+}
+
+priv fn music(a: Ask) -> str needs { http.Client, std.sys.Clock } fails { innertube.Error } {
+    match a.op {
+        "home" => std.json.encode(innertube.fetch_home(a.account(), a.text)?)
+        "home_more" => std.json.encode(innertube.fetch_more_home(a.account(), a.next)?)
+        "next" => std.json.encode(innertube.fetch_next(a.id)?)
+        "lyrics" => std.json.encode(innertube.fetch_lyrics(a.id)?)
+        _ => find_songs(a)?
+    }
+}
+
+priv fn rate(a: Ask) -> str needs { http.Client, std.sys.Clock } fails { innertube.Error } {
+    innertube.rate_song(a.account(), a.id, a.on)?
+    "true"
+}
+
+priv fn own(a: Ask) -> str needs { http.Client, std.sys.Clock } fails { innertube.Error } {
+    match a.op {
+        "profile" => std.json.encode(innertube.fetch_profile(a.account())?)
+        "library" => std.json.encode(innertube.fetch_library(a.account())?)
+        "likes" => std.json.encode(innertube.fetch_likes(a.account(), a.next)?)
+        "rate" => rate(a)?
+        _ => music(a)?
+    }
+}
+
+priv fn page(a: Ask) -> str needs { http.Client, std.sys.Clock } fails { innertube.Error } {
+    let (head, feed) = innertube.tube_page(a.account(), a.id, a.params)?
+    std.json.encode(Page { head, feed })
+}
+
+priv fn follow(a: Ask) -> str needs { http.Client, std.sys.Clock } fails { innertube.Error } {
+    innertube.tube_follow(a.account(), a.id, a.on)?
+    "true"
+}
+
+priv fn watch(a: Ask) -> str needs { http.Client, std.sys.Clock } fails { innertube.Error } {
+    match a.op {
+        "tube_watch" => std.json.encode(innertube.tube_watch(a.account(), a.id)?)
+        "tube_talk" => std.json.encode(innertube.tube_talk(a.account(), a.next)?)
+        "tracks" => std.json.encode(innertube.fetch_caption_tracks(a.id)?)
+        "cues" => std.json.encode(innertube.fetch_cues(a.id)?)
+        _ => own(a)?
+    }
+}
+
+priv fn tube(a: Ask) -> str needs { http.Client, std.sys.Clock } fails { innertube.Error } {
+    match a.op {
+        "tube_search" => std.json.encode(innertube.tube_search(a.account(), a.text, a.params)?)
+        "tube_more" => std.json.encode(innertube.tube_more(a.account(), a.next)?)
+        "tube_page" => page(a)?
+        "tube_shorts" => std.json.encode(innertube.tube_shorts(a.account(), a.next)?)
+        "tube_guide" => std.json.encode(innertube.tube_guide(a.account())?)
+        "tube_follow" => follow(a)?
+        _ => watch(a)?
+    }
+}
+
+pub fn answer(a: Ask) -> str needs { http.Client, innertube.SixLine, std.tasks.Tasks, std.sys.Clock, std.sys.Process } fails { innertube.Error } {
+    match a.op {
+        "film" => find_film(a)?
+        "sound" => find_sound(a)?
+        _ => tube(a)?
+    }
+}

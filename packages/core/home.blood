@@ -1,0 +1,69 @@
+namespace core
+
+priv fn keep_pick(mut s: State, move pick: Pick) -> Item {
+    match move pick {
+        .Song(t) => .Song(s.lib.intern(move t))
+        .Card(card) => .Card(move card)
+    }
+}
+
+priv fn shelve(mut s: State, move feeds: Vec<Feed>) -> Vec<Shelf> {
+    let out: Vec<Shelf> = []
+    for feed in move feeds {
+        let Feed { title, note, shape, picks } = move feed
+        let items: Vec<Item> = []
+        for pick in move picks { items.push(keep_pick(mut s, move pick)) }
+        if !items.is_empty() { out.push(Shelf { title, note, shape, items: move items }) }
+    }
+    out
+}
+
+priv fn add_shelves(mut s: State, move feeds: Vec<Feed>) {
+    for shelf in shelve(mut s, move feeds) { s.lib.shelves.push(shelf.clone()) }
+    s.clamp_selection()
+}
+
+pub fn is_home_msg(msg: Msg) -> bool { msg is .HomeLoaded { .. } | .HomeMore { .. } | .ChooseMood(_) | .LoadHome }
+
+priv fn open_home(mut s: State, move moods: Vec<Mood>, move shelves: Vec<Feed>) {
+    s.home_loading = false
+    if !moods.is_empty() { s.lib.moods = move moods }
+    s.lib.shelves = []
+    add_shelves(mut s, move shelves)
+}
+
+pub fn State.is_late(s: State, msg: Msg) -> bool {
+    if msg is .HomeLoaded { mood, .. } { return mood != s.mood }
+    msg is .HomeMore { mood, .. } && mood != s.mood
+}
+
+pub fn on_home(mut s: State, move msg: Msg) {
+    if s.is_late(msg) { return }
+    match move msg {
+        .HomeLoaded { moods, shelves, .. } => open_home(mut s, move moods, move shelves)
+        .HomeMore { shelves, .. } => add_shelves(mut s, move shelves)
+        .ChooseMood(key) => choose_mood(mut s, key)
+        _ => load_home(mut s)
+    }
+}
+
+priv fn choose_mood(mut s: State, key: str) {
+    s.mood = if s.mood == key { "" } else { key.clone() }
+    s.lib.shelves = []
+    load_home(mut s)
+}
+
+priv fn load_home(mut s: State) {
+    s.home_loading = true
+    s.asks.push(.LoadHome { mood: s.mood.clone() })
+}
+
+pub fn Shelf.songs(x: Shelf) -> Vec<u32> {
+    let out: Vec<u32> = []
+    for item in x.items { if item is .Song(idx) { out.push(idx) } }
+    out
+}
+
+pub fn songs_feed(title: str, tracks: Vec<Track>) -> Feed {
+    Feed { title: title.clone(), shape: .Songs, picks: [Pick.Song(t.clone()) for t in tracks] }
+}

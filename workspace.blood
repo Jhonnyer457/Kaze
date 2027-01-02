@@ -1,0 +1,7 @@
+Workspace {
+    members: ["packages/innertube", "packages/core", "packages/droid"]
+    toolchain: "0.0.29"
+    grants: [
+        Grant { via: ["http", "schedule"], source: .Blood, caps: [.Clock] }
+    ]
+}

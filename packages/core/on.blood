@@ -1,0 +1,638 @@
+namespace core
+
+@derive(Eq)
+pub enum Msg {
+    Go(Page),
+    ToggleSidebar,
+    ToggleDrawer(Drawer),
+    MoveSelection(i64),
+    ActivateSelected,
+    PlayTrack(u32),
+    PlayIndexInPage(u64),
+    QueueSelected,
+    TogglePlay,
+    Next,
+    Prev,
+    SeekBy(i64),
+    VolumeBy(i32),
+    ToggleMute,
+    ToggleShuffle,
+    CycleRepeat,
+    ToggleLikeNow,
+    ToggleLikeSelected,
+    OpenSearch,
+    SearchInput(str),
+    SubmitSearch(str),
+    OpenPalette,
+    PaletteInput(str),
+    PaletteMove(i64),
+    PaletteAccept,
+    CloseOverlay,
+    OpenCard(Card),
+    PlayListAt { tracks: Vec<u32>, at: u64 },
+    SkipAhead(u64),
+    SeekTo(u64),
+    SetVolume(u8),
+    SetSpeed(u32),
+    ToggleLike(u32),
+    MixLoaded { id: str, tracks: Vec<Track> },
+    MixMore { id: str, tracks: Vec<Track> },
+    AccountChanged(Account),
+    PlanFound(Plan),
+    ProfileFound(Profile),
+    ChannelsFound(Vec<Channel>),
+    OpenChannels,
+    SwitchChannel(Channel),
+    LikesLoaded { tracks: Vec<Track>, start: bool, done: bool },
+    LikesFresh { tracks: Vec<Track> },
+    LikesFailed,
+    LikeSaved { video_id: str, liked: bool, ok: bool },
+    LibraryLoaded { cards: Vec<Card> },
+    HomeLoaded { mood: str, moods: Vec<Mood>, shelves: Vec<Feed> },
+    ChooseMood(str),
+    LoadHome,
+    HomeMore { mood: str, shelves: Vec<Feed> },
+    SearchLoaded { query: str, tracks: Vec<Track> },
+    SearchFailed(str),
+    SearchFound { query: str, shelves: Vec<Feed>, fault: str },
+    NextLoaded { video_id: str, tracks: Vec<Track> },
+    LyricsLoaded { result: LyricsResult },
+    StreamResolved { track_idx: u32, video_id: str, info: StreamInfo },
+    StreamFailed { track_idx: u32, reason: str },
+    PrefetchFailed(str),
+    AudioError { take: u64, pos_ms: u64, detail: str },
+    AudioTick { take: u64, status: PlayStatus, pos_ms: u64, dur_ms: u64 },
+    NetworkError { detail: str },
+    ShowClips(bool),
+    ClipFound { song: str, clip: str },
+    ClipFailed(str),
+    ClipLost,
+    PlayVideo(Video),
+    VideosAhead { id: str, videos: Vec<Video> },
+    TradeSides,
+    Rest,
+    Quit,
+}
+
+pub fn request_track_play(mut s: State, idx: u32) { start_track(mut s, idx, 0) }
+
+priv fn start_track(mut s: State, idx: u32, at_ms: u64) {
+    let .Some(vid) = show_track(mut s, idx, at_ms) else { return }
+    find_sound(mut s, idx, s.sound_of(vid))
+    ask_about(mut s, vid)
+}
+
+priv fn show_track(mut s: State, idx: u32, at_ms: u64) -> Option<str> {
+    let .Some(t) = s.lib.tracks.get_view(idx.to_u64()) else { return .None }
+    s.play.track = .Some(idx)
+    s.play.pos_ms = at_ms
+    s.play.dur_ms = t.duration_ms
+    s.play.trouble = ""
+    s.play.retried = false
+    s.play.air = Air {}
+    .Some(t.id.clone())
+}
+
+priv fn ask_about(mut s: State, vid: str) {
+    if s.tube.on { return }
+    if s.play.track is .Some(idx) { seek_clip(mut s, idx) }
+    s.asks.push(.FetchNext { video_id: vid.clone() })
+    s.lyrics_loading = false
+    request_lyrics(mut s, vid)
+}
+
+priv fn play_url(mut s: State, url: str, user_agent: str) {
+    begin_take(mut s)
+    s.play.status = .Loading
+    s.play.asked = false
+    s.orders.push(.PlayUrl { take: s.play.take, url: url.clone(), user_agent: user_agent.clone() })
+    if s.play.pos_ms > 0 { s.orders.push(.SeekMs(s.play.pos_ms)) }
+}
+
+fn find_sound(mut s: State, idx: u32, vid: str) {
+    if s.use_stream(vid) is .Some(info) {
+        if s.play.asked { drop_stream(mut s) }
+        if info.duration_ms > 0 { s.play.dur_ms = info.duration_ms }
+        s.play.using_fallback = info.from_fallback
+        play_url(mut s, info.url, info.user_agent)
+    } else {
+        ask_for_sound(mut s, idx, vid)
+    }
+}
+
+priv fn ask_for_sound(mut s: State, idx: u32, vid: str) {
+    begin_take(mut s)
+    s.play.status = .Loading
+    s.play.asked = true
+    s.orders.push(.Stop)
+    s.asks.push(.ResolveAndPlay { track_idx: idx, video_id: vid.clone() })
+}
+
+pub fn State.now_id(s: State) -> str { if s.current_track() is .Some(t) { t.id.clone() } else { "" } }
+
+priv fn on_nav(mut s: State, move msg: Msg) {
+    match move msg {
+        .Go(p) => go_page(mut s, p)
+        .ToggleSidebar => s.side_compact = !s.side_compact
+        .ToggleDrawer(d) => toggle_drawer(mut s, d)
+        .MoveSelection(delta) => move_selection(mut s, delta)
+        _ => close_overlay(mut s)
+    }
+}
+
+priv fn go_page(mut s: State, p: Page) {
+    s.page = p
+    s.selected = 0
+    s.search_editing = false
+    s.clamp_selection()
+    if p == .Liked { refresh_likes(mut s) }
+}
+
+pub fn Drawer.wants_words(d: Drawer) -> bool { d == .Lyrics || d == .Now }
+
+priv fn toggle_drawer(mut s: State, d: Drawer) {
+    s.drawer = if s.drawer == d { .Hidden } else { d }
+    request_lyrics(mut s, s.now_id())
+}
+
+priv fn request_lyrics(mut s: State, vid: str) {
+    if s.tube.on || !s.drawer.wants_words() || s.lyrics_loading { return }
+    if vid.is_empty() || s.lyrics.video_id == vid { return }
+    s.lyrics_loading = true
+    s.asks.push(.FetchLyrics { video_id: vid.clone() })
+}
+
+priv fn move_selection(mut s: State, delta: i64) {
+    let len = s.row_count()
+    if len == 0 { return }
+    let next = std.num.clamp(s.selected.to_i64() + delta, 0i64, (len - 1).to_i64())
+    s.selected = next.to_u64()
+}
+
+priv fn close_overlay(mut s: State) {
+    if s.palette is .Some(_) {
+        s.palette = .None
+    } else if s.search_editing {
+        s.search_editing = false
+    } else {
+        s.toast = ""
+        if s.page == .Mix { leave_card(mut s) }
+    }
+}
+
+priv fn leave_card(mut s: State) {
+    go_page(mut s, .Home)
+    let items = s.home_items()
+    for i in 0..items.len() {
+        if items[i] is .Card(card) && card.id == s.lib.mix.card.id { s.selected = i }
+    }
+}
+
+priv fn on_transport(mut s: State, move msg: Msg) {
+    match move msg {
+        .TogglePlay => toggle_play(mut s)
+        .Next => step_queue(mut s, true, true)
+        .Prev => step_prev(mut s)
+        .SeekBy(delta_s) => seek_relative(mut s, delta_s)
+        other => on_volume(mut s, move other)
+    }
+}
+
+priv fn on_volume(mut s: State, move msg: Msg) {
+    match move msg {
+        .VolumeBy(delta) => adjust_volume(mut s, delta)
+        .ToggleMute => toggle_mute(mut s)
+        _ => {}
+    }
+}
+
+fn toggle_play(mut s: State) {
+    if s.play.status == .Playing {
+        s.play.status = .Paused
+        s.orders.push(.SetPaused(true))
+    } else if s.play.status == .Paused {
+        s.play.status = .Playing
+        s.orders.push(.SetPaused(false))
+    } else if s.play.status != .Loading && s.queue.current() is .Some(idx) {
+        start_track(mut s, idx, resume_at(s, idx))
+    }
+}
+
+priv fn resume_at(s: State, idx: u32) -> u64 {
+    if s.play.track != .Some(idx) || s.play.status == .Ended || s.on_air() { 0 } else { unless_over(s.play.pos_ms, s.play.dur_ms) }
+}
+
+priv fn unless_over(pos_ms: u64, dur_ms: u64) -> u64 { if dur_ms == 0 || pos_ms + 3000 < dur_ms { pos_ms } else { 0 } }
+
+priv fn step_queue(mut s: State, manual: bool, forward: bool) {
+    let next = if forward { s.queue.advance(manual) } else { s.queue.retreat() }
+    if next is .Some(idx) {
+        request_track_play(mut s, idx)
+        prefetch_upcoming(mut s)
+    } else {
+        begin_take(mut s)
+        s.play.asked = false
+        s.play.status = .Stopped
+        s.play.pos_ms = 0
+        drop_stream(mut s)
+        s.orders.push(.Stop)
+    }
+}
+
+priv fn step_prev(mut s: State) {
+    if s.play.pos_ms > 3000 && !s.on_air() {
+        s.play.pos_ms = 0
+        s.orders.push(.SeekMs(0))
+        return
+    }
+    step_queue(mut s, true, false)
+}
+
+priv fn seek_relative(mut s: State, delta_s: i64) {
+    if s.play.track is .None { return }
+    let next = std.num.max(s.play.pos_ms.to_i64() + delta_s * 1000, 0i64).to_u64()
+    let clamped = s.place_for(next)
+    s.play.pos_ms = clamped
+    s.orders.push(.SeekMs(clamped))
+}
+
+priv fn adjust_volume(mut s: State, delta: i32) {
+    let next = std.num.clamp(s.play.volume.to_i32() + delta, 0i32, 100i32).to_u8()
+    s.play.volume = next
+    s.play.muted = false
+    s.orders.push(.SetVolume { volume: next, muted: false })
+}
+
+priv fn toggle_mute(mut s: State) {
+    s.play.muted = !s.play.muted
+    s.orders.push(.SetVolume { volume: s.play.volume, muted: s.play.muted })
+}
+
+priv fn on_play_select(mut s: State, move msg: Msg) {
+    match move msg {
+        .ActivateSelected => activate_selected(mut s)
+        .PlayIndexInPage(i) => play_at_page_index(mut s, i)
+        .PlayTrack(idx) => play_single(mut s, idx)
+        other => on_queue_ctl(mut s, move other)
+    }
+}
+
+priv fn activate_selected(mut s: State) {
+    if s.page != .Home { return play_at_page_index(mut s, s.selected) }
+    let items = s.home_items()
+    if s.selected >= items.len() { return }
+    if items[s.selected] is .Card(card) { return open_card(mut s, card.clone()) }
+    let ahead = 0u64
+    for i in 0..s.selected { if items[i] is .Song(_) { ahead += 1 } }
+    play_at_page_index(mut s, ahead)
+}
+
+priv fn play_single(mut s: State, idx: u32) {
+    s.lib.mix.queued = false
+    s.queue.start([idx], 0)
+    request_track_play(mut s, idx)
+}
+
+priv fn on_queue_ctl(mut s: State, move msg: Msg) {
+    match move msg {
+        .QueueSelected => queue_selected(mut s)
+        .ToggleShuffle => s.queue.toggle_shuffle()
+        .CycleRepeat => s.queue.cycle_repeat()
+        _ => {}
+    }
+    prefetch_upcoming(mut s)
+}
+
+priv fn play_at_page_index(mut s: State, idx: u64) {
+    play_list_at(mut s, s.visible_tracks(), idx)
+    s.lib.mix.queued = s.page == .Mix && !s.lib.mix.tracks.is_empty()
+}
+
+priv fn queue_selected(mut s: State) {
+    let .Some(.Song(id)) = s.selected_item() else { return }
+    s.queue.enqueue(id)
+    s.toast = "Added to queue"
+}
+
+priv fn on_likes_and_search(mut s: State, move msg: Msg) {
+    if msg is .ToggleLikeNow { return toggle_like_now(mut s) }
+    if msg is .ToggleLikeSelected { return toggle_like_selected(mut s) }
+    if msg is .OpenSearch { return open_search(mut s) }
+    on_search_edit(mut s, move msg)
+}
+
+priv fn on_search_edit(mut s: State, move msg: Msg) {
+    match move msg {
+        .SearchInput(text) => set_query(mut s, move text)
+        .SubmitSearch(q) => submit_search(mut s, move q)
+        _ => {}
+    }
+}
+
+priv fn toggle_like_now(mut s: State) {
+    let .Some(idx) = s.play.track else { return }
+    if !s.tube.on { press_like(mut s, idx) }
+}
+
+priv fn toggle_like_selected(mut s: State) {
+    let .Some(.Song(idx)) = s.selected_item() else { return }
+    press_like(mut s, idx)
+}
+
+priv fn open_search(mut s: State) {
+    s.page = .Search
+    s.search_editing = true
+    s.palette = .None
+}
+
+priv fn set_query(mut s: State, move text: str) {
+    s.query = move text
+    s.lib.search_ids = []
+    s.lib.found = []
+    s.selected = 0
+    s.searching = false
+    s.finding = false
+    s.search_failed = false
+}
+
+priv fn submit_search(mut s: State, move q: str) {
+    set_query(mut s, q.trim())
+    s.page = .Search
+    s.search_editing = false
+    s.palette = .None
+    if s.query.is_empty() { return }
+    s.searching = true
+    s.finding = true
+    s.asks.push(.Search { query: s.query.clone() })
+}
+
+priv fn on_palette(mut s: State, move msg: Msg) {
+    match move msg {
+        .OpenPalette => {
+            s.search_editing = false
+            s.palette = .Some(build_palette(s, ""))
+        }
+        .PaletteInput(t) => s.palette = .Some(build_palette(s, t))
+        .PaletteMove(delta) => move_palette(mut s, delta)
+        .PaletteAccept => accept_palette(mut s)
+        _ => {}
+    }
+}
+
+priv fn move_palette(mut s: State, delta: i64) {
+    let .Some(p) = std.mem.replace(mut s.palette, .None) else { return }
+    if !p.found.is_empty() {
+        let next = std.num.clamp(p.at.to_i64() + delta, 0i64, (p.found.len() - 1).to_i64())
+        p.at = next.to_u64()
+    }
+    s.palette = .Some(move p)
+}
+
+priv fn accept_palette(mut s: State) {
+    let .Some(p) = std.mem.replace(mut s.palette, .None) else { return }
+    if p.at >= p.found.len() { return }
+    let chosen = p.found[p.at].msg.clone()
+    on(mut s, move chosen)
+}
+
+priv fn on_search_loaded(mut s: State, move query: str, move tracks: Vec<Track>) {
+    if query != s.query { return }
+    s.searching = false
+    let ids: Vec<u32> = []
+    for t in move tracks { ids.push(s.lib.intern(move t)) }
+    s.lib.search_ids = move ids
+    s.selected = 0
+}
+
+priv fn on_search_found(mut s: State, query: str, move feeds: Vec<Feed>, move fault: str) {
+    if query != s.query || !s.finding { return }
+    s.finding = false
+    s.lib.found = shelve(mut s, move feeds)
+    if !fault.is_empty() && !s.search_failed { s.toast = move fault }
+}
+
+priv fn on_search_failed(mut s: State, query: str) {
+    if query != s.query { return }
+    s.searching = false
+    s.search_failed = true
+    s.toast = "Search failed"
+}
+
+priv fn on_next_loaded(mut s: State, video_id: str, move tracks: Vec<Track>) {
+    if s.tube.on || video_id != s.now_id() || s.queue.repeat != .Off { return }
+    let ids: Vec<u32> = []
+    for t in move tracks { ids.push(s.lib.intern(move t)) }
+    s.queue.append_radio(ids)
+    prefetch_upcoming(mut s)
+}
+
+priv fn on_stream_resolved(mut s: State, video_id: str, move info: StreamInfo) {
+    let ahead = video_id == s.prefetch_id
+    if ahead { s.prefetch_id = "" }
+    s.cache_stream(video_id, info.clone())
+    if s.play.asked && video_id == s.sound_id() { play_found(mut s, info) }
+    if ahead { prefetch_upcoming(mut s) }
+}
+
+priv fn play_found(mut s: State, info: StreamInfo) {
+    if s.on_air() && !info.air.on() { return end_air(mut s) }
+    if info.duration_ms > 0 { s.play.dur_ms = info.duration_ms }
+    s.play.using_fallback = info.from_fallback
+    go_on_air(mut s, info.air)
+    play_url(mut s, info.url, info.user_agent)
+}
+
+priv fn end_air(mut s: State) {
+    leave_air(mut s)
+    s.play.asked = false
+    on_halt(mut s, .Ended, 0)
+}
+
+priv fn on_prefetch_failed(mut s: State, id: str) {
+    if id == s.prefetch_id { s.prefetch_id = "" }
+    if s.play.asked && s.sound_id() == id && s.play.track is .Some(idx) {
+        s.asks.push(.ResolveAndPlay { track_idx: idx, video_id: id.clone() })
+        prefetch_upcoming(mut s)
+    }
+}
+
+priv fn follow_ahead(mut s: State, take: u64) {
+    let .Some(a) = take_ahead(mut s, take) else { return step_queue(mut s, false, true) }
+    s.play.take = take
+    s.play.using_fallback = a.info.from_fallback
+    if show_track(mut s, a.track, 0) is .Some(vid) { ask_about(mut s, vid) }
+    prefetch_upcoming(mut s)
+}
+
+priv fn is_playing_take(mut s: State, take: u64) -> bool {
+    if take > s.play.take { follow_ahead(mut s, take) }
+    take == s.play.take
+}
+
+priv fn on_audio_tick(mut s: State, take: u64, status: PlayStatus, pos_ms: u64, dur_ms: u64) {
+    if !is_playing_take(mut s, take) { return }
+    if status != s.play.status && status is .Ended | .Failed { return on_halt(mut s, status, pos_ms) }
+    follow(mut s, status, pos_ms)
+    if dur_ms > 0 { s.play.dur_ms = dur_ms }
+    note_air(mut s)
+}
+
+priv fn follow(mut s: State, status: PlayStatus, pos_ms: u64) {
+    if s.play.status != .Loading || status != .Stopped {
+        s.play.status = status
+    }
+    if status != .Loading { s.play.pos_ms = pos_ms }
+}
+
+priv fn on_halt(mut s: State, status: PlayStatus, pos_ms: u64) {
+    if status == .Failed { return on_cut_off(mut s, pos_ms) }
+    s.play.status = .Ended
+    step_queue(mut s, false, true)
+}
+
+priv fn on_cut_off(mut s: State, pos_ms: u64) {
+    s.play.pos_ms = std.num.max(s.play.pos_ms, pos_ms)
+    let id = s.sound_id()
+    let had_link = s.forget_sound(id)
+    lose_air(mut s)
+    if had_link && !s.play.retried && s.play.track is .Some(idx) {
+        s.play.retried = true
+        return ask_for_sound(mut s, idx, id)
+    }
+    s.play.status = .Failed
+    s.play.trouble = "Connection lost. Press play to retry"
+}
+
+priv fn on_audio_error(mut s: State, take: u64, pos_ms: u64, move detail: str) {
+    if !is_playing_take(mut s, take) { return }
+    s.play.pos_ms = std.num.max(s.play.pos_ms, pos_ms)
+    let id = s.sound_id()
+    if s.files.contains(id) && s.play.track is .Some(idx) {
+        let _ = s.forget_sound(id)
+        return ask_for_sound(mut s, idx, id)
+    }
+    s.play.status = .Failed
+    s.play.trouble = move detail
+}
+
+priv fn on_stream_failed(mut s: State, track_idx: u32, move reason: str) {
+    if s.play.track != .Some(track_idx) || !s.play.asked { return }
+    if lose_clip(mut s) { return }
+    s.play.asked = false
+    s.play.status = .Failed
+    s.play.trouble = if s.on_air() { "The live stream has ended or cannot be reached" } else { move reason }
+    if s.prefetch_id != s.now_id() { return }
+    s.prefetch_id = ""
+    prefetch_upcoming(mut s)
+}
+
+priv fn on_worker_net(mut s: State, move msg: Msg) {
+    match move msg {
+        .NextLoaded { video_id, tracks } => on_next_loaded(mut s, video_id, move tracks)
+        .LyricsLoaded { result } => on_lyrics_loaded(mut s, move result)
+        other => on_search_news(mut s, move other)
+    }
+}
+
+priv fn on_search_news(mut s: State, move msg: Msg) {
+    match move msg {
+        .SearchLoaded { query, tracks } => on_search_loaded(mut s, move query, move tracks)
+        .SearchFailed(query) => on_search_failed(mut s, query)
+        .SearchFound { query, shelves, fault } => on_search_found(mut s, query, move shelves, move fault)
+        other => on_cards(mut s, move other)
+    }
+}
+
+priv fn on_lyrics_loaded(mut s: State, move result: LyricsResult) {
+    if result.video_id != s.now_id() { return }
+    s.lyrics_loading = false
+    s.lyrics = move result
+}
+
+priv fn on_worker_media(mut s: State, move msg: Msg) {
+    match move msg {
+        .StreamResolved { video_id, info, .. } => on_stream_resolved(mut s, video_id, move info)
+        .StreamFailed { track_idx, reason } => on_stream_failed(mut s, track_idx, move reason)
+        .PrefetchFailed(id) => on_prefetch_failed(mut s, id)
+        .NetworkError { detail } => on_net_error(mut s, move detail)
+        other => on_player(mut s, move other)
+    }
+}
+
+priv fn on_player(mut s: State, move msg: Msg) {
+    match move msg {
+        .AudioError { take, pos_ms, detail } => on_audio_error(mut s, take, pos_ms, move detail)
+        .AudioTick { take, status, pos_ms, dur_ms } => on_audio_tick(mut s, take, status, pos_ms, dur_ms)
+        _ => {}
+    }
+}
+
+priv fn on_net_error(mut s: State, move detail: str) {
+    s.home_loading = false
+    s.toast = move detail
+}
+
+priv fn is_worker_net(msg: Msg) -> bool {
+    msg is .SearchLoaded { .. } | .SearchFailed(_) | .SearchFound { .. } | .NextLoaded { .. } | .LyricsLoaded { .. } | .MixLoaded { .. } | .MixMore { .. } | .LibraryLoaded { .. } || is_likes_msg(msg)
+}
+
+priv fn is_worker_media(msg: Msg) -> bool {
+    msg is .StreamResolved { .. } | .StreamFailed { .. } | .PrefetchFailed(_) | .AudioTick { .. } | .AudioError { .. } | .NetworkError { .. }
+}
+
+priv fn on_worker(mut s: State, move msg: Msg) {
+    if is_worker_net(msg) {
+        on_worker_net(mut s, move msg)
+    } else {
+        on_worker_media(mut s, move msg)
+    }
+}
+
+priv fn is_nav_msg(msg: Msg) -> bool {
+    msg is .Go(_) | .ToggleSidebar | .ToggleDrawer(_) | .MoveSelection(_) | .CloseOverlay
+}
+
+priv fn is_transport_msg(msg: Msg) -> bool {
+    msg is .TogglePlay | .Next | .Prev | .SeekBy(_) | .VolumeBy(_) | .ToggleMute
+}
+
+priv fn is_play_select_msg(msg: Msg) -> bool {
+    msg is .ActivateSelected | .PlayIndexInPage(_) | .PlayTrack(_) | .QueueSelected | .ToggleShuffle | .CycleRepeat
+}
+
+priv fn is_likes_search_msg(msg: Msg) -> bool {
+    msg is .ToggleLikeNow | .ToggleLikeSelected | .OpenSearch | .SearchInput(_) | .SubmitSearch(_)
+}
+
+priv fn on_user(mut s: State, move msg: Msg) {
+    if is_nav_msg(msg) { return on_nav(mut s, move msg) }
+    if is_transport_msg(msg) { return on_transport(mut s, move msg) }
+    if is_play_select_msg(msg) { return on_play_select(mut s, move msg) }
+    if is_likes_search_msg(msg) { return on_likes_and_search(mut s, move msg) }
+    if is_pick_msg(msg) { return on_pick(mut s, move msg) }
+    on_palette(mut s, move msg)
+}
+
+pub fn on(mut s: State, move msg: Msg) {
+    s.stirs += 1
+    if msg is .Quit {
+        s.quit = true
+        s.orders.push(.Stop)
+        return
+    }
+    route(mut s, move msg)
+    prepare_ahead(mut s)
+}
+
+priv fn on_picture(mut s: State, move msg: Msg) {
+    if is_clip_msg(msg) { on_clip(mut s, move msg) } else { on_tube(mut s, move msg) }
+}
+
+priv fn route(mut s: State, move msg: Msg) {
+    if is_home_msg(msg) { return on_home(mut s, move msg) }
+    if is_channel_msg(msg) { return on_channel(mut s, move msg) }
+    if is_clip_msg(msg) || is_tube_msg(msg) { return on_picture(mut s, move msg) }
+    if is_worker_msg(msg) { on_worker(mut s, move msg) } else { on_user(mut s, move msg) }
+}
+
+priv fn is_worker_msg(msg: Msg) -> bool { is_worker_net(msg) || is_worker_media(msg) }

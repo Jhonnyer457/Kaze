@@ -1,0 +1,75 @@
+{
+ "about": "Synthetic player response shapes, written by hand for tests. Not recorded from YouTube Music.",
+ "mixed": {
+  "streamingData": {
+   "adaptiveFormats": [
+    "junk",
+    {
+     "url": 7,
+     "mimeType": "audio/webm"
+    },
+    {
+     "mimeType": "audio/mp4",
+     "url": "https://media.example.invalid/play?clen=5000",
+     "approxDurationMs": 9000
+    }
+   ],
+   "expiresInSeconds": 600
+  },
+  "playabilityStatus": {
+   "status": "OK",
+   "futureField": 1
+  }
+ },
+ "text_numbers": {
+  "playabilityStatus": {
+   "status": "OK"
+  },
+  "streamingData": {
+   "adaptiveFormats": [
+    {
+     "url": "https://media.example.invalid/play?clen=5000",
+     "mimeType": "audio/mp4",
+     "bitrate": "128000",
+     "approxDurationMs": "9000"
+    }
+   ]
+  }
+ },
+ "sealed_only": {
+  "playabilityStatus": {
+   "status": "OK"
+  },
+  "streamingData": {
+   "adaptiveFormats": [
+    {
+     "mimeType": "audio/mp4",
+     "bitrate": 1000
+    }
+   ]
+  }
+ },
+ "renamed": {
+  "playability": {
+   "state": "OK"
+  },
+  "streams": []
+ },
+ "renamed_formats": {
+  "playabilityStatus": {
+   "status": "OK"
+  },
+  "streamingData": {
+   "adaptiveFormats": [
+    {
+     "kind": "audio"
+    }
+   ]
+  }
+ },
+ "private_status": {
+  "playabilityStatus": {
+   "status": "https://example.invalid/?token=secret"
+  }
+ }
+}

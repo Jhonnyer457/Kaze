@@ -1,0 +1,123 @@
+namespace innertube
+
+@derive(Eq, std.Json)
+pub struct Remark {
+    pub id: str = ""
+    pub by: str = ""
+    pub face: str = ""
+    pub text: str = ""
+    pub when: str = ""
+    pub likes: str = ""
+    pub pinned: str = ""
+    pub maker: bool = false
+    pub loved: bool = false
+    pub replies: str = ""
+    pub thread: str = ""
+}
+
+@derive(Eq, std.Json)
+pub struct TalkOrder { pub name: str = "", pub token: str = "", pub on: bool = false }
+
+@derive(std.Json)
+pub struct TubeTalk {
+    pub remarks: Vec<Remark> = []
+    pub next: str = ""
+    pub count: str = ""
+    pub orders: Vec<TalkOrder> = []
+}
+
+priv struct Thread { pinned: str = "", token: str = "" }
+
+priv struct Threads {
+    about: Map<str, Thread> = Map.new()
+    loved: Map<str, bool> = Map.new()
+}
+
+priv fn read_thread(c: std.json.Cursor, mut all: Threads) {
+    let key = text_in(c, "commentViewModel.commentViewModel", "commentKey")
+    if key.is_empty() { return }
+    let token = if opt_obj(c, "replies") is .Some(at) { seek_str(at, "continuationCommand", "token") } else { "" }
+    all.about.insert(key, Thread { pinned: seek_text(c, "pinnedText"), token })
+}
+
+priv fn seek_text(c: std.json.Cursor, key: str) -> str {
+    let .Some(at) = seek(c, key) else { return "" }
+    if (try at.kind()).ok() == .Some(.Str) { (try at.as_str()).ok() ?? "" } else { join_runs(at) }
+}
+
+priv fn is_picked(c: std.json.Cursor) -> bool {
+    let .Some(at) = opt_obj(c, "selected") else { return false }
+    (try at.as_bool()).ok() ?? false
+}
+
+priv fn read_orders(c: std.json.Cursor) -> Vec<TalkOrder> {
+    let out: Vec<TalkOrder> = []
+    let .Some(list) = reach_in(c, "sortMenu.sortFilterSubMenuRenderer.subMenuItems") else { return out }
+    let cur = list
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(el) {
+        let x = TalkOrder { name: read_str(el, "title"), token: seek_str(el, "continuationCommand", "token"), on: is_picked(el) }
+        if !x.name.is_empty() && !x.token.is_empty() { out.push(x) }
+    }
+    out
+}
+
+priv fn read_talk_item(el: std.json.Cursor, mut out: TubeTalk, mut all: Threads) {
+    if opt_obj(el, "commentThreadRenderer") is .Some(c) { return read_thread(c, mut all) }
+    let .Some(c) = opt_obj(el, "commentsHeaderRenderer") else { return }
+    out.count = if opt_obj(c, "countText") is .Some(at) { join_runs(at) } else { "" }
+    out.orders = read_orders(c)
+}
+
+priv fn read_talk_items(root: std.json.Cursor, mut out: TubeTalk, mut all: Threads) {
+    let .Some(parts) = opt_list(root, "onResponseReceivedEndpoints") else { return }
+    let cur = parts
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(part) {
+        let .Some(list) = seek(part, "continuationItems") else { continue }
+        let items = list
+        while ((try items.next_elem()).ok() ?? .None) is .Some(el) { read_talk_item(el, mut out, mut all) }
+    }
+}
+
+priv fn note_love(el: std.json.Cursor, mut all: Threads) {
+    let .Some(c) = reach_in(el, "payload.engagementToolbarStateEntityPayload") else { return }
+    if read_str(c, "heartState") == "TOOLBAR_HEART_STATE_HEARTED" { all.loved.insert(read_str(c, "key"), true) }
+}
+
+priv fn is_true(c: std.json.Cursor, path: str) -> bool {
+    let .Some(at) = reach_in(c, path) else { return false }
+    (try at.as_bool()).ok() ?? false
+}
+
+priv fn read_remark(el: std.json.Cursor, all: Threads) -> Option<Remark> {
+    let .Some(c) = reach_in(el, "payload.commentEntityPayload") else { return .None }
+    let key = read_str(c, "key")
+    let (pinned, thread) = if all.about.get_view(key) is .Some(t) { (t.pinned.clone(), t.token.clone()) } else { ("", "") }
+    .Some(Remark {
+        id: text_in(c, "properties", "commentId")
+        by: text_in(c, "author", "displayName")
+        face: text_in(c, "author", "avatarThumbnailUrl")
+        text: text_in(c, "properties.content", "content").trim()
+        when: text_in(c, "properties", "publishedTime")
+        likes: text_in(c, "toolbar", "likeCountNotliked").trim()
+        pinned
+        maker: is_true(c, "author.isCreator")
+        loved: all.loved.contains(text_in(c, "properties", "toolbarStateKey"))
+        replies: text_in(c, "toolbar", "replyCount").trim()
+        thread
+    })
+}
+
+pub fn parse_tube_talk(raw: [u8]) -> Option<TubeTalk> {
+    let .Some(root) = document(raw) else { return .None }
+    let out = TubeTalk { next: feed_in(root).next }
+    let all = Threads {}
+    read_talk_items(root, mut out, mut all)
+    let .Some(list) = reach_in(root, "frameworkUpdates.entityBatchUpdate.mutations") else { return .Some(move out) }
+    let first = list
+    while ((try first.next_elem()).ok() ?? .None) is .Some(el) { note_love(el, mut all) }
+    let cur = list
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(el) {
+        if read_remark(el, all) is .Some(remark) { out.remarks.push(remark) }
+    }
+    .Some(move out)
+}

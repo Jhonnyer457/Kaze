@@ -1,0 +1,36 @@
+namespace innertube
+
+priv const HINT_PLACE: str = "https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&oe=utf-8&q="
+priv const HINTS_MOST: u64 = 10
+
+pub fn parse_hints(raw: [u8]) -> Vec<str> {
+    let out: Vec<str> = []
+    let .Some(root) = document(raw) else { return out }
+    let .Some(list) = (try root.index(1)).ok() else { return out }
+    while ((try list.next_elem()).ok() ?? .None) is .Some(el) {
+        if out.len() >= HINTS_MOST { break }
+        if (try el.as_str()).ok() is .Some(text) && !text.is_empty() { out.push(text) }
+    }
+    out
+}
+
+pub fn hint_url(text: str) -> str {
+    let url = HINT_PLACE.clone()
+    std.url.encode_component(mut url, text)
+    url
+}
+
+priv fn build_hint_get(text: str) -> http.ClientRequest fails { http.InvalidHeader } {
+    http.ClientRequest.get(hint_url(text))
+        .with_header("User-Agent", "Mozilla/5.0")?
+        .with_timeout(http.ClientTimeout { total_ms: 4_000 })
+        .with_max_response_bytes(64 * 1024)
+}
+
+pub fn fetch_hints(text: str) -> Vec<str> needs { http.Client } {
+    let .Some(req) = (try build_hint_get(text)).ok() else { return [] }
+    match try { http.Client.execute(req)?.filter_status_ok()? } {
+        .Ok(resp) => parse_hints(resp.body.view_of())
+        .Err(_) => []
+    }
+}

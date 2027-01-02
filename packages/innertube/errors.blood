@@ -1,0 +1,63 @@
+namespace innertube
+
+@derive(Eq, Show)
+pub enum Error {
+    Http { detail: str },
+    Unplayable { detail: str },
+    Offline { detail: str },
+    Account { detail: str },
+    Changed { part: str },
+    Refused,
+    TimedOut,
+    Cancelled,
+}
+
+pub fn Error.message(e: Error) -> str {
+    match e {
+        .Unplayable { .. } => "This song is not available"
+        .Account { .. } => "YouTube wants a sign in for this song"
+        .Refused => "YouTube is checking this network for bots. Try again later"
+        .Changed { part } => "Kaze could not read $part. YouTube Music may have changed"
+        _ => e.advice()
+    }
+}
+
+priv fn Error.advice(e: Error) -> str {
+    if e == .Cancelled { "" } else { "${e.trouble()}. Press play to retry" }
+}
+
+pub fn Error.explain(e: Error, otherwise: str) -> str {
+    if e is .Changed { .. } { e.message() } else { otherwise.clone() }
+}
+
+pub fn Error.warning(e: Error) -> Vec<core.Msg> {
+    if e is .Changed { .. } { [.NetworkError { detail: e.message() }] } else { [] }
+}
+
+pub fn Error.is_change(e: Error) -> bool { e is .Changed { .. } }
+
+pub fn change_in(part: str) -> Error { .Changed { part: part.clone() } }
+
+priv fn Error.trouble(e: Error) -> str {
+    match e {
+        .Offline { .. } => "No connection to YouTube Music"
+        .TimedOut => "YouTube Music took too long to answer"
+        _ => "YouTube Music had a problem"
+    }
+}
+
+priv fn fault_of_request(kind: http.RequestError) -> Error {
+    match kind {
+        .Timeout { .. } => .TimedOut
+        .Cancelled => .Cancelled
+        .Connect { detail } | .Dns { detail, .. } | .Tls { detail, .. } | .Transport { detail } | .BodyRead { detail } => .Offline { detail: detail.clone() }
+        _ => .Http { detail: "request refused" }
+    }
+}
+
+fn fault_of(e: http.ClientError) -> Error {
+    match e {
+        .Request { kind, .. } => fault_of_request(kind)
+        .Response { status, .. } => if status == 401 || status == 403 { .Account { detail: "status $status" } } else { .Http { detail: "status $status" } }
+    }
+}

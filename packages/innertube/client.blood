@@ -1,0 +1,474 @@
+namespace innertube
+
+pub const WEB_UA: str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+pub const PLAYER_UA: str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
+
+priv const PHONE_UA: str = "com.google.android.apps.youtube.music/7.21.50 (Linux; U; Android 13) gzip"
+priv const PHONE_VERSION: str = "7.21.50"
+
+@derive(std.Json)
+priv struct WebClient {
+    clientName: str = "WEB_REMIX"
+    clientVersion: str = "1.20261201.01.00"
+    hl: str = "en"
+    gl: str = "US"
+}
+
+@derive(std.Json)
+priv struct WebContext {
+    client: WebClient = WebClient {}
+}
+
+@derive(std.Json)
+priv struct SearchBody {
+    context: WebContext = WebContext {}
+    query: str
+    params: str = "EgWKAQIIAWoMEAMQBBAJEAoQBRAV"
+}
+
+@derive(std.Json)
+priv struct BrowseBody {
+    context: WebContext = WebContext {}
+    browseId: str
+}
+
+@derive(std.Json)
+priv struct MoodBody {
+    context: WebContext = WebContext {}
+    browseId: str
+    params: str
+}
+
+@derive(std.Json)
+priv struct MoreBody {
+    context: WebContext = WebContext {}
+    continuation: str
+}
+
+@derive(std.Json)
+priv struct Target {
+    videoId: str
+}
+
+@derive(std.Json)
+priv struct RateBody {
+    context: WebContext = WebContext {}
+    target: Target
+}
+
+@derive(std.Json)
+priv struct GuestBody {
+    context: WebContext = WebContext {}
+}
+
+@derive(std.Json)
+priv struct ChannelsBody {
+    context: WebContext = WebContext { client: WebClient { clientName: "WEB", clientVersion: "2.20261201.01.00" } }
+    requestType: str = "ACCOUNTS_LIST_REQUEST_TYPE_CHANNEL_SWITCHER"
+    callCircumstance: str = "SWITCHING_USERS_FULL"
+}
+
+@derive(std.Json)
+priv struct NextBody {
+    context: WebContext = WebContext {}
+    videoId: str
+    isAudioOnly: bool = true
+}
+
+@derive(std.Json)
+priv struct MixBody {
+    context: WebContext = WebContext {}
+    playlistId: str
+    isAudioOnly: bool = true
+}
+
+@derive(std.Json)
+priv struct PlayerClient {
+    clientName: str = "VISIONOS"
+    clientVersion: str = "0.1"
+    deviceMake: str = "Apple"
+    deviceModel: str = "RealityDevice14,1"
+    osName: str = "visionOS"
+    osVersion: str = "1.3.21O771"
+    hl: str = "en"
+    gl: str = "US"
+    visitorData: str
+}
+
+@derive(std.Json)
+priv struct PlayerContext {
+    client: PlayerClient
+}
+
+@derive(std.Json)
+priv struct PlayerBody {
+    context: PlayerContext
+    videoId: str
+    contentCheckOk: bool = true
+    racyCheckOk: bool = true
+}
+
+@derive(std.Json)
+priv struct Stamp {
+    signatureTimestamp: u64
+}
+
+@derive(std.Json)
+priv struct Playback {
+    contentPlaybackContext: Stamp
+}
+
+@derive(std.Json)
+priv struct OwnPlayerBody {
+    context: WebContext = WebContext {}
+    videoId: str
+    contentCheckOk: bool = true
+    racyCheckOk: bool = true
+    playbackContext: Playback
+}
+
+struct PostSpec {
+    url: str
+    body: str
+    ua: str
+    origin: str = ""
+    cookie: str = ""
+    proof: str = ""
+    page_id: str = ""
+}
+
+priv fn build_post(spec: PostSpec) -> http.ClientRequest fails { http.InvalidHeader } {
+    let req = http.ClientRequest.post(spec.url)
+        .with_header("User-Agent", spec.ua)?
+        .with_json_body(spec.body)
+        .with_timeout(http.ClientTimeout { total_ms: 15_000 })
+        .with_max_response_bytes(4 * 1024 * 1024)
+    if spec.origin.is_empty() { return move req }
+    let web = req.with_header("Origin", spec.origin)?
+    if spec.cookie.is_empty() { return move web }
+    let own = web.with_header("Cookie", spec.cookie)?.with_header("Authorization", spec.proof)?.with_header("X-Goog-AuthUser", "0")?
+    if spec.page_id.is_empty() { return move own }
+    own.with_header("X-Goog-PageId", spec.page_id)?
+}
+
+fn post_json(spec: PostSpec) -> Vec<u8> needs { http.Client } fails { Error } {
+    let req = try { build_post(spec)? } catch { _ => fail Error.Http { detail: "invalid header" } }
+    match try { http.Client.execute(req)?.filter_status_ok()? } {
+        .Ok(resp) => resp.body
+        .Err(e) => fail fault_of(e)
+    }
+}
+
+fn post_as(account: Account, url: str, body: str) -> Vec<u8> needs { http.Client, std.sys.Clock } fails { Error } {
+    let proof = if account.signed_in() { account.proof(std.time.wall_ns() / 1_000_000_000) } else { "" }
+    post_json(PostSpec { url: url.clone(), body: body.clone(), ua: WEB_UA, origin: ORIGIN, cookie: account.cookie.clone(), proof, page_id: account.page_id.clone() })?
+}
+
+pub const NEXT_PART: str = "up next"
+priv const HOME_PART: str = "the home page"
+priv const PLAYLIST_PART: str = "this playlist"
+priv const LYRICS_PART: str = "the lyrics"
+
+priv fn post_search(body: SearchBody) -> Vec<u8> needs { http.Client } fails { Error } {
+    post_json(PostSpec { url: "$ORIGIN/youtubei/v1/search?prettyPrint=false", body: std.json.encode(body), ua: WEB_UA, origin: ORIGIN })?
+}
+
+pub fn search_songs(query: str) -> Vec<core.Track> needs { http.Client } fails { Error } {
+    let raw = post_search(SearchBody { query: query.clone() })?
+    let .Some(tracks) = parse_search(raw.view_of()) else { fail change_in("the search results") }
+    tracks
+}
+
+priv fn unreadable(raw: [u8], part: str) -> Error {
+    if is_signed_out(std.json.Cursor.new(raw)) { .Account { detail: "signed out" } } else { change_in(part) }
+}
+
+priv fn browse(account: Account, body: str) -> Vec<u8> needs { http.Client, std.sys.Clock } fails { Error } {
+    post_as(account, "$ORIGIN/youtubei/v1/browse?prettyPrint=false", body)?
+}
+
+pub fn fetch_home(account: Account, mood: str) -> HomePage needs { http.Client, std.sys.Clock } fails { Error } {
+    let plain = std.json.encode(BrowseBody { browseId: "FEmusic_home" })
+    let raw = browse(account, if mood.is_empty() { plain } else { std.json.encode(MoodBody { browseId: "FEmusic_home", params: mood.clone() }) })?
+    let .Some(page) = parse_home(raw.view_of()) else { fail change_in(HOME_PART) }
+    page
+}
+
+pub fn fetch_more_home(account: Account, next: str) -> HomePage needs { http.Client, std.sys.Clock } fails { Error } {
+    let raw = browse(account, std.json.encode(MoreBody { continuation: next.clone() }))?
+    let .Some(page) = parse_more_home(raw.view_of()) else { fail change_in(HOME_PART) }
+    page
+}
+
+pub fn fetch_library(account: Account) -> Vec<core.Card> needs { http.Client, std.sys.Clock } fails { Error } {
+    let body = std.json.encode(BrowseBody { browseId: "FEmusic_liked_playlists" })
+    let raw = post_as(account, "https://music.youtube.com/youtubei/v1/browse?prettyPrint=false", body)?
+    let .Some(cards) = parse_library(raw.view_of()) else { fail change_in("your library") }
+    cards
+}
+
+pub fn fetch_profile(account: Account) -> core.Profile needs { http.Client, std.sys.Clock } fails { Error } {
+    let raw = post_as(account, "$ORIGIN/youtubei/v1/account/account_menu?prettyPrint=false", std.json.encode(GuestBody {}))?
+    let .Some(profile) = parse_profile(raw.view_of()) else { fail unreadable(raw.view_of(), "your account") }
+    profile
+}
+
+pub fn fetch_channels(account: Account) -> Vec<core.Channel> needs { http.Client, std.sys.Clock } fails { Error } {
+    let whole = Account { cookie: account.cookie.clone(), key: account.key.clone() }
+    let raw = post_as(whole, "$ORIGIN/youtubei/v1/account/accounts_list?prettyPrint=false", std.json.encode(ChannelsBody {}))?
+    let found = parse_channels(raw.view_of())
+    if found.is_empty() { fail unreadable(raw.view_of(), "your channels") }
+    found
+}
+
+pub fn fetch_likes(account: Account, next: str) -> SongPage needs { http.Client, std.sys.Clock } fails { Error } {
+    let body = if next.is_empty() { std.json.encode(BrowseBody { browseId: "VLLM" }) } else { std.json.encode(MoreBody { continuation: next.clone() }) }
+    let raw = post_as(account, "https://music.youtube.com/youtubei/v1/browse?prettyPrint=false", body)?
+    let .Some(page) = parse_likes(raw.view_of()) else { fail unreadable(raw.view_of(), "your liked songs") }
+    page
+}
+
+pub fn rate_song(account: Account, video_id: str, liked: bool) needs { http.Client, std.sys.Clock } fails { Error } {
+    let verb = if liked { "like" } else { "removelike" }
+    let body = std.json.encode(RateBody { target: Target { videoId: video_id.clone() } })
+    let _ = post_as(account, "https://music.youtube.com/youtubei/v1/like/$verb?prettyPrint=false", body)?
+}
+
+pub fn fetch_next(video_id: str) -> NextResult needs { http.Client } fails { Error } {
+    let body = std.json.encode(NextBody { videoId: video_id.clone() })
+    let raw = post_json(PostSpec { url: "https://music.youtube.com/youtubei/v1/next?prettyPrint=false", body, ua: WEB_UA, origin: "https://music.youtube.com" })?
+    let .Some(next) = parse_next(raw.view_of()) else { fail change_in(NEXT_PART) }
+    next
+}
+
+priv fn fetch_songs(account: Account, body: str) -> SongPage needs { http.Client, std.sys.Clock } fails { Error } {
+    let raw = post_as(account, "https://music.youtube.com/youtubei/v1/browse?prettyPrint=false", body)?
+    let .Some(page) = parse_songs(raw.view_of()) else { fail change_in(PLAYLIST_PART) }
+    page
+}
+
+pub fn fetch_more_songs(account: Account, next: str) -> SongPage needs { http.Client, std.sys.Clock } fails { Error } {
+    fetch_songs(account, std.json.encode(MoreBody { continuation: next.clone() }))?
+}
+
+priv fn fetch_page_of(account: Account, id: str) -> Vec<u8> needs { http.Client, std.sys.Clock } fails { Error } {
+    browse(account, std.json.encode(BrowseBody { browseId: id.clone() }))?
+}
+
+priv fn fetch_artist(account: Account, id: str) -> SongPage needs { http.Client, std.sys.Clock } fails { Error } {
+    let raw = fetch_page_of(account, id)?
+    let .Some((list, few)) = parse_artist(raw.view_of()) else { fail change_in("this artist") }
+    if list.is_empty() { return few }
+    match try fetch_list(account, list) {
+        .Ok(all) => if all.tracks.is_empty() { few } else { all.clone() }
+        .Err(e) => {
+            if few.tracks.is_empty() || !e.is_change() { fail e.clone() }
+            SongPage { tracks: few.tracks.clone(), cut: true }
+        }
+    }
+}
+
+pub fn fetch_mix(account: Account, id: str) -> SongPage needs { http.Client, std.sys.Clock } fails { Error } {
+    if id.starts_with("UC") { return fetch_artist(account, id)? }
+    if !id.starts_with("MPRE") { return fetch_list(account, id)? }
+    let raw = fetch_page_of(account, id)?
+    let list = parse_album_list(raw.view_of())
+    if list.is_empty() { fail change_in("this album") }
+    fetch_list(account, list)?
+}
+
+priv fn fetch_queue(account: Account, playlist_id: str) -> Vec<core.Track> needs { http.Client, std.sys.Clock } fails { Error } {
+    let body = std.json.encode(MixBody { playlistId: playlist_id.clone() })
+    let raw = post_as(account, "https://music.youtube.com/youtubei/v1/next?prettyPrint=false", body)?
+    let next = parse_next(raw.view_of()) ?? NextResult { queue_broken: true }
+    if next.queue_broken { fail change_in(PLAYLIST_PART) }
+    next.tracks
+}
+
+priv fn fetch_list(account: Account, playlist_id: str) -> SongPage needs { http.Client, std.sys.Clock } fails { Error } {
+    let page = try fetch_songs(account, std.json.encode(BrowseBody { browseId: "VL$playlist_id" }))
+    if page is .Ok(found) && !found.tracks.is_empty() { return found.clone() }
+    match try fetch_queue(account, playlist_id) {
+        .Ok(tracks) => {
+            if tracks.is_empty() && page is .Err(e) && e.is_change() { fail e.clone() }
+            SongPage { tracks: tracks.clone() }
+        }
+        .Err(e) => if e.is_change() && page is .Ok(_) { SongPage {} } else { fail e.clone() }
+    }
+}
+
+priv fn fetch_timed(browse_id: str) -> core.LyricsResult needs { http.Client } fails { Error } {
+    let context = WebContext { client: WebClient { clientName: "ANDROID_MUSIC", clientVersion: PHONE_VERSION } }
+    let body = std.json.encode(BrowseBody { context, browseId: browse_id.clone() })
+    let raw = post_json(PostSpec { url: "https://music.youtube.com/youtubei/v1/browse?prettyPrint=false&fields=contents", body, ua: PHONE_UA })?
+    let .Some(found) = parse_timed_lyrics(raw.view_of()) else { fail change_in(LYRICS_PART) }
+    found
+}
+
+priv fn fetch_plain(browse_id: str) -> str needs { http.Client } fails { Error } {
+    let body = std.json.encode(BrowseBody { browseId: browse_id.clone() })
+    let raw = post_json(PostSpec { url: "https://music.youtube.com/youtubei/v1/browse?prettyPrint=false", body, ua: WEB_UA, origin: "https://music.youtube.com" })?
+    let .Some(text) = parse_lyrics(raw.view_of()) else { fail change_in(LYRICS_PART) }
+    text
+}
+
+pub fn fetch_lyrics_by_id(video_id: str, browse_id: str) -> core.LyricsResult needs { http.Client } fails { Error } {
+    if browse_id.is_empty() {
+        return core.LyricsResult { video_id: video_id.clone(), text: "", source: "none" }
+    }
+    let timed = try fetch_timed(browse_id)
+    if timed is .Ok(found) && !found.lines.is_empty() {
+        return core.LyricsResult { video_id: video_id.clone(), lines: found.lines.clone(), text: found.text.clone(), source: found.source.clone() }
+    }
+    let text = fetch_plain(browse_id)?
+    if text.is_empty() && timed is .Err(e) && e.is_change() { fail e.clone() }
+    core.LyricsResult { video_id: video_id.clone(), text, source: "innertube" }
+}
+
+pub fn fetch_lyrics(video_id: str) -> core.LyricsResult needs { http.Client } fails { Error } {
+    let next = fetch_next(video_id)?
+    if next.lyrics_broken { fail change_in(LYRICS_PART) }
+    fetch_lyrics_by_id(video_id, next.lyrics_browse_id)?
+}
+
+const GUESTS_MOST: u64 = 4
+priv const BREATH_MS: u64 = 250
+
+fn breath_ms(tried: u64) -> u64 { if tried == 0 { 0 } else { BREATH_MS << (tried - 1) } }
+
+fn catch_breath(tried: u64) needs { std.tasks.Tasks } { if tried > 0 { let _ = try std.tasks.sleep(std.time.millis(breath_ms(tried).to_i64())) } }
+
+pub fn fetch_guest() -> str needs { http.Client } fails { Error } {
+    let body = std.json.encode(GuestBody {})
+    let raw = post_json(PostSpec { url: "https://music.youtube.com/youtubei/v1/visitor_id?prettyPrint=false", body, ua: WEB_UA, origin: ORIGIN })?
+    parse_guest(raw.view_of())
+}
+
+const PLAYER_HOST: str = "youtubei.googleapis.com"
+const PLAYER_PATH: str = "/youtubei/v1/player?prettyPrint=false"
+
+fn player_body(guest: str, video_id: str) -> str {
+    let context = PlayerContext { client: PlayerClient { visitorData: guest.clone() } }
+    std.json.encode(PlayerBody { context, videoId: video_id.clone() })
+}
+
+fn read_player(raw: [u8]) -> core.StreamInfo fails { Error } {
+    if parse_player(raw, PLAYER_UA) is .Some(info) { return info }
+    if asks_for_human(raw) { fail Error.Refused }
+    let status = parse_playability(raw)
+    if status == "LOGIN_REQUIRED" { fail Error.Account { detail: status } }
+    if !is_player_readable(raw) { fail change_in("the player") }
+    fail Error.Unplayable { detail: "no direct audio format, status $status" }
+}
+
+pub fn resolve_innertube(guest: str, video_id: str) -> core.StreamInfo needs { http.Client } fails { Error } {
+    let raw = post_json(PostSpec { url: "https://$PLAYER_HOST$PLAYER_PATH", body: player_body(guest, video_id), ua: PLAYER_UA })?
+    read_player(raw.view_of())?
+}
+
+priv fn resolve_kind(guest: str, video_id: str) -> core.StreamInfo needs { http.Client, SixLine } fails { Error } { tune_in(resolve_either_way(guest, video_id)?)? }
+
+priv fn resolve_over_six(guest: str, video_id: str) -> core.StreamInfo needs { SixLine } fails { Error } {
+    match try SixLine.post(PLAYER_HOST, PLAYER_PATH, PLAYER_UA, player_body(guest, video_id)) {
+        .Ok(raw) => read_player(raw.view_of())?
+        .Err(.Cancelled) => fail Error.Cancelled
+        .Err(_) => fail Error.Refused
+    }
+}
+
+priv fn resolve_either_way(guest: str, video_id: str) -> core.StreamInfo needs { http.Client, SixLine } fails { Error } {
+    match try resolve_innertube(guest, video_id) {
+        .Ok(info) => info.clone()
+        .Err(.Refused) => resolve_over_six(guest, video_id)?
+        .Err(e) => fail e.clone()
+    }
+}
+
+fn ask_own_player(account: Account, video_id: str, stamp: u64) -> Vec<u8> needs { http.Client, std.sys.Clock } fails { Error } {
+    let playback = Playback { contentPlaybackContext: Stamp { signatureTimestamp: stamp } }
+    let body = std.json.encode(OwnPlayerBody { videoId: video_id.clone(), playbackContext: playback })
+    post_as(account, "$ORIGIN/youtubei/v1/player?prettyPrint=false", body)?
+}
+
+pub fn stream_size(url: str) -> u64 {
+    for part in url.replace("?", "&").split("&") {
+        if part.starts_with("clen=") { return (try std.num.parse_u64(part[5..part.len()])).ok() ?? 0 }
+    }
+    0
+}
+
+fn tail_request(info: core.StreamInfo, size: u64) -> http.ClientRequest fails { http.InvalidHeader } {
+    http.ClientRequest.get(info.url)
+        .with_header("User-Agent", info.user_agent)?
+        .with_header("Range", "bytes=${size - 2}-${size - 1}")?
+        .with_timeout(http.ClientTimeout { total_ms: 8_000 })
+}
+
+fn serves_whole(info: core.StreamInfo) -> bool needs { http.Client } {
+    let size = stream_size(info.url)
+    if size < 2 { return false }
+    let .Some(req) = (try tail_request(info, size)).ok() else { return false }
+    let .Some(resp) = (try http.Client.execute(req)).ok() else { return false }
+    resp.status == 206
+}
+
+priv const FALLBACK_BUDGET_NS: u64 = 20_000_000_000
+
+fn run_within(cmd: std.sys.Command, budget_ns: u64) -> Option<str> needs { std.sys.Process } {
+    let options = std.sys.SpawnOptions { stdin: .Null, stdout: .Capture, stderr: .Null, own_group: true, reset_sigpipe: true }
+    let .Some(child) = (try std.sys.spawn_io(cmd, options)).ok() else { return .None }
+    if ((try child.wait_within(budget_ns)).ok() ?? .None) is .None {
+        std.sys.IoChild.abort(move child)
+        return .None
+    }
+    let .Some(out) = (try std.sys.IoChild.close(move child)).ok() else { return .None }
+    .Some(out.stdout.trim())
+}
+
+pub fn resolve_ytdlp(video_id: str) -> Option<core.StreamInfo> needs { std.sys.Process } {
+    let url = "https://music.youtube.com/watch?v=$video_id"
+    let cmd = std.sys.command("yt-dlp")
+    cmd.args = ["-f", "bestaudio", "-g", "--no-playlist", url]
+    let .Some(found) = run_within(cmd, FALLBACK_BUDGET_NS) else { return .None }
+    if !found.starts_with("http") { return .None }
+    .Some(core.StreamInfo { url: found.lines()[0].trim(), user_agent: WEB_UA, mime: "audio/yt-dlp", bitrate: 0, duration_ms: 0, expires_at_s: 21540, from_fallback: true })
+}
+
+priv fn resolve_as_guest(mut guest: str, video_id: str) -> core.StreamInfo needs { http.Client, SixLine } fails { Error } {
+    if guest.is_empty() { guest = fetch_guest()? }
+    if guest.is_empty() { fail Error.Http { detail: "no guest session" } }
+    let info = resolve_kind(guest, video_id)?
+    if info.air.step_ms == 0 && !serves_whole(info) { fail Error.Http { detail: "stream refused" } }
+    info
+}
+
+fn resolve_native(mut guest: str, video_id: str) -> core.StreamInfo needs { http.Client, SixLine, std.tasks.Tasks } fails { Error } {
+    let last = Error.Unplayable { detail: "not asked" }
+    for tried in 0u64..GUESTS_MOST {
+        catch_breath(tried)
+        match try resolve_as_guest(mut guest, video_id) {
+            .Ok(info) => return info
+            .Err(e) => last = e
+        }
+        if last is .TimedOut | .Cancelled { break }
+        if !(last is .Offline { .. }) { guest = "" }
+        if last == .Refused { break }
+    }
+    fail last
+}
+
+pub fn glimpse_stream(guest: str, video_id: str) -> core.StreamInfo needs { http.Client, SixLine } fails { Error } {
+    if guest.is_empty() { fail Error.Http { detail: "no guest session" } }
+    resolve_kind(guest, video_id)?
+}
+
+pub fn resolve_stream(mut guest: str, video_id: str) -> core.StreamInfo needs { http.Client, SixLine, std.tasks.Tasks, std.sys.Process } fails { Error } {
+    match try resolve_native(mut guest, video_id) {
+        .Ok(info) => info.clone()
+        .Err(.Cancelled) => fail Error.Cancelled
+        .Err(e) => {
+            let .Some(info) = resolve_ytdlp(video_id) else { fail e.clone() }
+            info
+        }
+    }
+}

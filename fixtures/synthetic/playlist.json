@@ -1,0 +1,306 @@
+{
+ "about": "Synthetic playlist response shapes, written by hand for tests. Not recorded from YouTube Music.",
+ "mixed": {
+  "responseContext": {},
+  "contents": {
+   "twoColumnBrowseResultsRenderer": {
+    "secondaryContents": {
+     "sectionListRenderer": {
+      "contents": [
+       {
+        "musicFutureHeaderRenderer": {}
+       },
+       {
+        "musicPlaylistShelfRenderer": {
+         "contents": [
+          {
+           "musicResponsiveListItemRenderer": {
+            "futureField": {
+             "nested": [
+              1,
+              null
+             ]
+            },
+            "playlistItemData": {
+             "videoId": "p1"
+            },
+            "flexColumns": [
+             {
+              "musicResponsiveListItemFlexColumnRenderer": {
+               "text": {
+                "runs": [
+                 {
+                  "text": "Kept Song"
+                 }
+                ]
+               }
+              }
+             },
+             {
+              "musicResponsiveListItemFlexColumnRenderer": {
+               "text": {
+                "runs": [
+                 {
+                  "text": "Velvet Harbor"
+                 }
+                ]
+               }
+              }
+             }
+            ]
+           }
+          },
+          {
+           "musicResponsiveListItemRenderer": {
+            "musicItemRendererDisplayPolicy": "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT",
+            "flexColumns": [
+             {
+              "musicResponsiveListItemFlexColumnRenderer": {
+               "text": {
+                "runs": [
+                 {
+                  "text": "Gone Song"
+                 }
+                ]
+               }
+              }
+             }
+            ]
+           }
+          },
+          {
+           "musicRowViewModel": {
+            "id": "x1",
+            "title": "Renamed"
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "none": {
+  "responseContext": {},
+  "contents": {
+   "twoColumnBrowseResultsRenderer": {
+    "secondaryContents": {
+     "sectionListRenderer": {
+      "contents": [
+       {
+        "musicPlaylistShelfRenderer": {
+         "playlistId": "PLnone"
+        }
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "only_unavailable": {
+  "responseContext": {},
+  "contents": {
+   "twoColumnBrowseResultsRenderer": {
+    "secondaryContents": {
+     "sectionListRenderer": {
+      "contents": [
+       {
+        "musicPlaylistShelfRenderer": {
+         "contents": [
+          {
+           "musicResponsiveListItemRenderer": {
+            "musicItemRendererDisplayPolicy": "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT",
+            "flexColumns": [
+             {
+              "musicResponsiveListItemFlexColumnRenderer": {
+               "text": {
+                "runs": [
+                 {
+                  "text": "Gone Song"
+                 }
+                ]
+               }
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "renamed_rows": {
+  "responseContext": {},
+  "contents": {
+   "twoColumnBrowseResultsRenderer": {
+    "secondaryContents": {
+     "sectionListRenderer": {
+      "contents": [
+       {
+        "musicPlaylistShelfRenderer": {
+         "contents": [
+          {
+           "musicRowViewModel": {
+            "id": "x1",
+            "title": "Renamed"
+           }
+          },
+          {
+           "musicRowViewModel": {
+            "id": "x1",
+            "title": "Renamed"
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "renamed_sections": {
+  "responseContext": {},
+  "contents": {
+   "twoColumnBrowseResultsRenderer": {
+    "secondaryContents": {
+     "sectionListRenderer": {
+      "contents": [
+       {
+        "musicFutureShelfRenderer": {
+         "items": [
+          {
+           "musicRowViewModel": {
+            "id": "x1",
+            "title": "Renamed"
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "broken_next_page": {
+  "responseContext": {},
+  "contents": {
+   "twoColumnBrowseResultsRenderer": {
+    "secondaryContents": {
+     "sectionListRenderer": {
+      "contents": [
+       {
+        "musicPlaylistShelfRenderer": {
+         "contents": [
+          {
+           "musicResponsiveListItemRenderer": {
+            "futureField": {
+             "nested": [
+              1,
+              null
+             ]
+            },
+            "playlistItemData": {
+             "videoId": "p1"
+            },
+            "flexColumns": [
+             {
+              "musicResponsiveListItemFlexColumnRenderer": {
+               "text": {
+                "runs": [
+                 {
+                  "text": "Kept Song"
+                 }
+                ]
+               }
+              }
+             }
+            ]
+           }
+          },
+          {
+           "continuationItemRenderer": {
+            "continuationEndpoint": {
+             "futureCommand": {}
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "more": {
+  "responseContext": {},
+  "onResponseReceivedActions": [
+   {
+    "futureAction": {}
+   },
+   {
+    "appendContinuationItemsAction": {
+     "continuationItems": [
+      {
+       "musicResponsiveListItemRenderer": {
+        "futureField": {
+         "nested": [
+          1,
+          null
+         ]
+        },
+        "playlistItemData": {
+         "videoId": "p2"
+        },
+        "flexColumns": [
+         {
+          "musicResponsiveListItemFlexColumnRenderer": {
+           "text": {
+            "runs": [
+             {
+              "text": "Next Song"
+             }
+            ]
+           }
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "more_renamed": {
+  "responseContext": {},
+  "onResponseReceivedActions": [
+   {
+    "futureAction": {
+     "items": [
+      {
+       "musicRowViewModel": {
+        "id": "x1",
+        "title": "Renamed"
+       }
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

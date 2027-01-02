@@ -1,0 +1,459 @@
+{
+ "contents": {
+  "twoColumnBrowseResultsRenderer": {
+   "tabs": [
+    {
+     "tabRenderer": {
+      "selected": true,
+      "content": {
+       "richGridRenderer": {
+        "contents": [
+         {
+          "richItemRenderer": {
+           "content": {
+            "lockupViewModel": {
+             "contentImage": {
+              "collectionThumbnailViewModel": {
+               "primaryThumbnail": {
+                "thumbnailViewModel": {
+                 "image": {
+                  "sources": [
+                   {
+                    "url": "https://i.ytimg.com/vi/samplevid00/hqdefault.jpg",
+                    "width": 480,
+                    "height": 270
+                   }
+                  ]
+                 },
+                 "overlays": [
+                  {
+                   "thumbnailOverlayBadgeViewModel": {
+                    "thumbnailBadges": [
+                     {
+                      "thumbnailBadgeViewModel": {
+                       "text": "3 videos"
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                }
+               }
+              }
+             },
+             "metadata": {
+              "lockupMetadataViewModel": {
+               "title": {
+                "content": "Watch later"
+               },
+               "metadata": {
+                "contentMetadataViewModel": {
+                 "metadataRows": [
+                  {
+                   "metadataParts": [
+                    {
+                     "text": {
+                      "content": "Private"
+                     }
+                    },
+                    {
+                     "text": {
+                      "content": "Playlist"
+                     }
+                    }
+                   ]
+                  },
+                  {
+                   "metadataParts": [
+                    {
+                     "text": {
+                      "content": "View full playlist"
+                     }
+                    }
+                   ]
+                  }
+                 ],
+                 "delimiter": " \u2022 "
+                }
+               }
+              }
+             },
+             "contentId": "WL",
+             "contentType": "LOCKUP_CONTENT_TYPE_PLAYLIST"
+            }
+           }
+          }
+         },
+         {
+          "richItemRenderer": {
+           "content": {
+            "lockupViewModel": {
+             "contentImage": {
+              "collectionThumbnailViewModel": {
+               "primaryThumbnail": {
+                "thumbnailViewModel": {
+                 "image": {
+                  "sources": [
+                   {
+                    "url": "https://i.ytimg.com/vi/samplevid01/hqdefault.jpg",
+                    "width": 480,
+                    "height": 270
+                   }
+                  ]
+                 },
+                 "overlays": [
+                  {
+                   "thumbnailOverlayBadgeViewModel": {
+                    "thumbnailBadges": [
+                     {
+                      "thumbnailBadgeViewModel": {
+                       "text": "7 videos"
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                }
+               }
+              }
+             },
+             "metadata": {
+              "lockupMetadataViewModel": {
+               "title": {
+                "content": "Liked videos"
+               },
+               "metadata": {
+                "contentMetadataViewModel": {
+                 "metadataRows": [
+                  {
+                   "metadataParts": [
+                    {
+                     "text": {
+                      "content": "Private"
+                     }
+                    },
+                    {
+                     "text": {
+                      "content": "Playlist"
+                     }
+                    }
+                   ]
+                  },
+                  {
+                   "metadataParts": [
+                    {
+                     "text": {
+                      "content": "View full playlist"
+                     }
+                    }
+                   ]
+                  }
+                 ],
+                 "delimiter": " \u2022 "
+                }
+               }
+              }
+             },
+             "contentId": "LL",
+             "contentType": "LOCKUP_CONTENT_TYPE_PLAYLIST"
+            }
+           }
+          }
+         },
+         {
+          "richItemRenderer": {
+           "content": {
+            "lockupViewModel": {
+             "contentImage": {
+              "collectionThumbnailViewModel": {
+               "primaryThumbnail": {
+                "thumbnailViewModel": {
+                 "image": {
+                  "sources": [
+                   {
+                    "url": "https://i.ytimg.com/vi/samplevid02/hqdefault.jpg",
+                    "width": 480,
+                    "height": 270
+                   }
+                  ]
+                 },
+                 "overlays": [
+                  {
+                   "thumbnailOverlayBadgeViewModel": {
+                    "thumbnailBadges": [
+                     {
+                      "thumbnailBadgeViewModel": {
+                       "text": "11 videos"
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                }
+               }
+              }
+             },
+             "metadata": {
+              "lockupMetadataViewModel": {
+               "title": {
+                "content": "Rainy evenings"
+               },
+               "metadata": {
+                "contentMetadataViewModel": {
+                 "metadataRows": [
+                  {
+                   "metadataParts": [
+                    {
+                     "text": {
+                      "content": "Private"
+                     }
+                    },
+                    {
+                     "text": {
+                      "content": "Playlist"
+                     }
+                    }
+                   ]
+                  },
+                  {
+                   "metadataParts": [
+                    {
+                     "text": {
+                      "content": "View full playlist"
+                     }
+                    }
+                   ]
+                  }
+                 ],
+                 "delimiter": " \u2022 "
+                }
+               }
+              }
+             },
+             "contentId": "PLsample01",
+             "contentType": "LOCKUP_CONTENT_TYPE_PLAYLIST"
+            }
+           }
+          }
+         },
+         {
+          "richItemRenderer": {
+           "content": {
+            "lockupViewModel": {
+             "contentImage": {
+              "collectionThumbnailViewModel": {
+               "primaryThumbnail": {
+                "thumbnailViewModel": {
+                 "image": {
+                  "sources": [
+                   {
+                    "url": "https://i.ytimg.com/vi/samplevid03/hqdefault.jpg",
+                    "width": 480,
+                    "height": 270
+                   }
+                  ]
+                 },
+                 "overlays": [
+                  {
+                   "thumbnailOverlayBadgeViewModel": {
+                    "thumbnailBadges": [
+                     {
+                      "thumbnailBadgeViewModel": {
+                       "text": "15 videos"
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                }
+               }
+              }
+             },
+             "metadata": {
+              "lockupMetadataViewModel": {
+               "title": {
+                "content": "Bike repairs"
+               },
+               "metadata": {
+                "contentMetadataViewModel": {
+                 "metadataRows": [
+                  {
+                   "metadataParts": [
+                    {
+                     "text": {
+                      "content": "Private"
+                     }
+                    },
+                    {
+                     "text": {
+                      "content": "Playlist"
+                     }
+                    }
+                   ]
+                  },
+                  {
+                   "metadataParts": [
+                    {
+                     "text": {
+                      "content": "View full playlist"
+                     }
+                    }
+                   ]
+                  }
+                 ],
+                 "delimiter": " \u2022 "
+                }
+               }
+              }
+             },
+             "contentId": "PLsample02",
+             "contentType": "LOCKUP_CONTENT_TYPE_PLAYLIST"
+            }
+           }
+          }
+         },
+         {
+          "richItemRenderer": {
+           "content": {
+            "lockupViewModel": {
+             "contentImage": {
+              "collectionThumbnailViewModel": {
+               "primaryThumbnail": {
+                "thumbnailViewModel": {
+                 "image": {
+                  "sources": [
+                   {
+                    "url": "https://i.ytimg.com/vi/samplevid04/hqdefault.jpg",
+                    "width": 480,
+                    "height": 270
+                   }
+                  ]
+                 },
+                 "overlays": [
+                  {
+                   "thumbnailOverlayBadgeViewModel": {
+                    "thumbnailBadges": [
+                     {
+                      "thumbnailBadgeViewModel": {
+                       "text": "19 videos"
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                }
+               }
+              }
+             },
+             "metadata": {
+              "lockupMetadataViewModel": {
+               "title": {
+                "content": "Soups to try"
+               },
+               "metadata": {
+                "contentMetadataViewModel": {
+                 "metadataRows": [
+                  {
+                   "metadataParts": [
+                    {
+                     "text": {
+                      "content": "Private"
+                     }
+                    },
+                    {
+                     "text": {
+                      "content": "Playlist"
+                     }
+                    }
+                   ]
+                  },
+                  {
+                   "metadataParts": [
+                    {
+                     "text": {
+                      "content": "View full playlist"
+                     }
+                    }
+                   ]
+                  }
+                 ],
+                 "delimiter": " \u2022 "
+                }
+               }
+              }
+             },
+             "contentId": "PLsample03",
+             "contentType": "LOCKUP_CONTENT_TYPE_PLAYLIST"
+            }
+           }
+          }
+         },
+         {
+          "gridPlaylistRenderer": {
+           "playlistId": "PLsample04",
+           "title": {
+            "runs": [
+             {
+              "text": "Long train rides"
+             }
+            ]
+           },
+           "shortBylineText": {
+            "runs": [
+             {
+              "text": "Night Trains"
+             }
+            ]
+           },
+           "videoCountShortText": {
+            "simpleText": "41"
+           },
+           "thumbnailText": {
+            "runs": [
+             {
+              "text": "41"
+             },
+             {
+              "text": " videos"
+             }
+            ]
+           },
+           "thumbnail": {
+            "thumbnails": [
+             {
+              "url": "https://i.ytimg.com/vi/samplevid09/hqdefault.jpg"
+             }
+            ]
+           },
+           "navigationEndpoint": {
+            "browseEndpoint": {
+             "browseId": "VLPLsample04"
+            }
+           }
+          }
+         },
+         {
+          "continuationItemRenderer": {
+           "trigger": "CONTINUATION_TRIGGER_ON_ITEM_SHOWN",
+           "continuationEndpoint": {
+            "continuationCommand": {
+             "token": "sample-token",
+             "request": "CONTINUATION_REQUEST_TYPE_BROWSE"
+            }
+           }
+          }
+         }
+        ]
+       }
+      }
+     }
+    }
+   ]
+  }
+ }
+}

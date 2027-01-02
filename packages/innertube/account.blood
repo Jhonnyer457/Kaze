@@ -1,0 +1,35 @@
+namespace innertube
+
+pub const ORIGIN: str = "https://music.youtube.com"
+
+@derive(Eq)
+pub struct Account {
+    pub cookie: str = ""
+    pub key: str = ""
+    pub page_id: str = ""
+}
+
+priv fn cookie_value(cookie: str, name: str) -> str {
+    for pair in cookie.split(";") {
+        let item = pair.trim()
+        if item.starts_with("$name=") { return item[name.len() + 1..item.len()].clone() }
+    }
+    ""
+}
+
+pub fn Account.from_cookie(cookie: str) -> Account {
+    let clean = cookie.trim()
+    let key = cookie_value(clean, "SAPISID")
+    if key.is_empty() { Account {} } else { Account { cookie: clean, key } }
+}
+
+pub fn Account.signed_in(a: Account) -> bool { !a.key.is_empty() }
+
+pub fn Account.proof(a: Account, now_s: i64) -> str { a.proof_for(now_s, ORIGIN) }
+
+pub fn Account.proof_for(a: Account, now_s: i64, origin: str) -> str {
+    let digest = std.crypto.sha1("$now_s ${a.key} $origin")
+    let hex: Vec<u8> = []
+    for b in digest { hex.push_hex(b.to_u64(), 2, .Lower) }
+    "SAPISIDHASH ${now_s}_${std.text.from_utf8_lossy(hex.view_of())}"
+}

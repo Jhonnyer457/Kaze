@@ -1,0 +1,332 @@
+{
+ "responseContext": {},
+ "continuationContents": {
+  "sectionListContinuation": {
+   "contents": [
+    {
+     "musicCarouselShelfRenderer": {
+      "header": {
+       "musicCarouselShelfBasicHeaderRenderer": {
+        "title": {
+         "runs": [
+          {
+           "text": "Velvet Harbor"
+          }
+         ]
+        },
+        "strapline": {
+         "runs": [
+          {
+           "text": "Similar to"
+          }
+         ]
+        }
+       }
+      },
+      "contents": [
+       {
+        "musicTwoRowItemRenderer": {
+         "thumbnailRenderer": {
+          "musicThumbnailRenderer": {
+           "thumbnail": {
+            "thumbnails": [
+             {
+              "url": "https://yt3.googleusercontent.com/6AxQWs-KDzNH2OXq4HejONsKvy5mn4AzuDm7TkSNO8lKLLRsL0HYjdbrhJNCVUic7cq-F1PimGd_RWM=w544-h544-l90-rj",
+              "width": 226,
+              "height": 226
+             }
+            ]
+           }
+          }
+         },
+         "title": {
+          "runs": [
+           {
+            "text": "Topnejo"
+           }
+          ]
+         },
+         "subtitle": {
+          "runs": [
+           {
+            "text": "Panda, MJ Records, Gusttavo Lima, Ícaro e Gilmar"
+           }
+          ]
+         },
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "VLRDCLAK5uy_k5faEHND0iXJljeASESqJ3A8UtRr2FL00"
+          }
+         },
+         "thumbnailOverlay": {
+          "musicItemThumbnailOverlayRenderer": {
+           "content": {
+            "musicPlayButtonRenderer": {
+             "playNavigationEndpoint": {
+              "watchPlaylistEndpoint": {
+               "playlistId": "RDCLAK5uy_k5faEHND0iXJljeASESqJ3A8UtRr2FL00"
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       {
+        "musicTwoRowItemRenderer": {
+         "thumbnailRenderer": {
+          "musicThumbnailRenderer": {
+           "thumbnail": {
+            "thumbnails": [
+             {
+              "url": "https://i.ytimg.com/vi/EPo5wWmKEaI/hq720.jpg?sqp=-oaymwEKCNUGEN8DIABIWg&rs=AMzJL3kS4kY5kOw7fqjQT4A3GNG9OGZ7Qw",
+              "width": 226,
+              "height": 226
+             }
+            ]
+           }
+          }
+         },
+         "title": {
+          "runs": [
+           {
+            "text": "1.4B views"
+           }
+          ]
+         },
+         "subtitle": {
+          "runs": [
+           {
+            "text": "Album • Pitbull"
+           }
+          ]
+         },
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "MPREb_EPo5wWmKEaI"
+          }
+         },
+         "thumbnailOverlay": {
+          "musicItemThumbnailOverlayRenderer": {
+           "content": {
+            "musicPlayButtonRenderer": {
+             "playNavigationEndpoint": {
+              "watchEndpoint": {
+               "videoId": "EPo5wWmKEaI",
+               "playlistId": "OLAK5uy_EPo5wWmKEaI"
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       {
+        "musicTwoRowItemRenderer": {
+         "thumbnailRenderer": {
+          "musicThumbnailRenderer": {
+           "thumbnail": {
+            "thumbnails": [
+             {
+              "url": "https://i.ytimg.com/vi/uSD4vsh1zDA/hq720.jpg?sqp=-oaymwEKCNUGEN8DIABIWg&rs=AMzJL3n6pD_8zy9XXsvc-x9TIkXEjr82aQ",
+              "width": 226,
+              "height": 226
+             }
+            ]
+           }
+          }
+         },
+         "title": {
+          "runs": [
+           {
+            "text": "I Gotta Feeling"
+           }
+          ]
+         },
+         "subtitle": {
+          "runs": [
+           {
+            "text": "The Black Eyed Peas • 12M views"
+           }
+          ]
+         },
+         "navigationEndpoint": {
+          "watchEndpoint": {
+           "videoId": "uSD4vsh1zDA"
+          }
+         },
+         "thumbnailOverlay": {
+          "musicItemThumbnailOverlayRenderer": {
+           "content": {
+            "musicPlayButtonRenderer": {
+             "playNavigationEndpoint": {
+              "watchEndpoint": {
+               "videoId": "uSD4vsh1zDA"
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       {
+        "musicTwoRowItemRenderer": {
+         "thumbnailRenderer": {
+          "musicThumbnailRenderer": {
+           "thumbnail": {
+            "thumbnails": [
+             {
+              "url": "https://i.ytimg.com/vi/kYtGl1dX5qI/hq720.jpg?sqp=-oaymwEKCNUGEN8DIABIWg&rs=AMzJL3mPtUjLfCrpzAb_StzOZBptxXbCbQ",
+              "width": 226,
+              "height": 226
+             }
+            ]
+           }
+          }
+         },
+         "title": {
+          "runs": [
+           {
+            "text": "will.i.am"
+           }
+          ]
+         },
+         "subtitle": {
+          "runs": [
+           {
+            "text": "2M subscribers"
+           }
+          ]
+         },
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "UCartist00"
+          }
+         },
+         "thumbnailOverlay": {
+          "musicItemThumbnailOverlayRenderer": {
+           "content": {
+            "musicPlayButtonRenderer": {
+             "playNavigationEndpoint": {
+              "watchPlaylistEndpoint": {
+               "playlistId": "RDartist"
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       {
+        "musicTwoRowItemRenderer": {
+         "thumbnailRenderer": {
+          "musicThumbnailRenderer": {
+           "thumbnail": {
+            "thumbnails": [
+             {
+              "url": "https://yt3.googleusercontent.com/Yof9tz_0IQqA6Xvn5W_1S21NJc4LMSMqc2eTqRLkJx8v-HmtIcc403ZymUqa4nsAm2GSNoqtrhay7u4p=w544-h544-l90-rj",
+              "width": 226,
+              "height": 226
+             }
+            ]
+           }
+          }
+         },
+         "title": {
+          "runs": [
+           {
+            "text": "Resenha Pagode"
+           }
+          ]
+         },
+         "subtitle": {
+          "runs": [
+           {
+            "text": "Ferrugem, Grupo Menos É Mais, Sorriso Maroto, Vitinho"
+           }
+          ]
+         },
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "VLRDCLAK5uy_l9Qw11eDkPAlLBB1xlZdxG-u0sXffJhy0"
+          }
+         },
+         "thumbnailOverlay": {
+          "musicItemThumbnailOverlayRenderer": {
+           "content": {
+            "musicPlayButtonRenderer": {
+             "playNavigationEndpoint": {
+              "watchPlaylistEndpoint": {
+               "playlistId": "RDCLAK5uy_l9Qw11eDkPAlLBB1xlZdxG-u0sXffJhy0"
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       {
+        "musicTwoRowItemRenderer": {
+         "thumbnailRenderer": {
+          "musicThumbnailRenderer": {
+           "thumbnail": {
+            "thumbnails": [
+             {
+              "url": "https://i.ytimg.com/vi/fRh_vgS2dFE/hq720.jpg?sqp=-oaymwEKCNUGEN8DIABIWg&rs=AMzJL3nzQqItk_gn9Vrkd4dkskNCL3EIxQ",
+              "width": 226,
+              "height": 226
+             }
+            ]
+           }
+          }
+         },
+         "title": {
+          "runs": [
+           {
+            "text": "4.2B views"
+           }
+          ]
+         },
+         "subtitle": {
+          "runs": [
+           {
+            "text": "Album • Justin Bieber"
+           }
+          ]
+         },
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "MPREb_fRh_vgS2dFE"
+          }
+         },
+         "thumbnailOverlay": {
+          "musicItemThumbnailOverlayRenderer": {
+           "content": {
+            "musicPlayButtonRenderer": {
+             "playNavigationEndpoint": {
+              "watchEndpoint": {
+               "videoId": "fRh_vgS2dFE",
+               "playlistId": "OLAK5uy_fRh_vgS2dFE"
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       {
+        "musicOddThingRenderer": {}
+       }
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

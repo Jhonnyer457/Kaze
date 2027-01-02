@@ -1,0 +1,217 @@
+{
+ "about": "Synthetic next response shapes, written by hand for tests. Not recorded from YouTube Music.",
+ "broken_lyrics": {
+  "contents": {
+   "singleColumnMusicWatchNextResultsRenderer": {
+    "tabbedRenderer": {
+     "watchNextTabbedResultsRenderer": {
+      "tabs": [
+       {
+        "tabRenderer": {
+         "title": "Lyrics",
+         "endpoint": "gone"
+        }
+       },
+       "odd tab",
+       {
+        "tabRenderer": {
+         "title": "Up next",
+         "content": {
+          "musicQueueRenderer": {
+           "content": {
+            "playlistPanelRenderer": {
+             "contents": [
+              {
+               "playlistPanelVideoRenderer": {
+                "title": {
+                 "runs": [
+                  {
+                   "text": "Queued One"
+                  }
+                 ]
+                },
+                "videoId": "n1",
+                "lengthText": 5,
+                "longBylineText": []
+               }
+              },
+              {
+               "musicRowViewModel": {
+                "id": "x1",
+                "title": "Renamed"
+               }
+              },
+              {
+               "playlistPanelVideoRenderer": {
+                "title": {
+                 "runs": [
+                  {
+                   "text": "Queued Two"
+                  }
+                 ]
+                },
+                "videoId": "n2"
+               }
+              }
+             ]
+            }
+           }
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "no_lyrics": {
+  "contents": {
+   "singleColumnMusicWatchNextResultsRenderer": {
+    "tabbedRenderer": {
+     "watchNextTabbedResultsRenderer": {
+      "tabs": [
+       {
+        "tabRenderer": {
+         "title": "Up next",
+         "content": {
+          "musicQueueRenderer": {
+           "content": {
+            "playlistPanelRenderer": {
+             "contents": [
+              {
+               "playlistPanelVideoRenderer": {
+                "title": {
+                 "runs": [
+                  {
+                   "text": "Queued One"
+                  }
+                 ]
+                },
+                "videoId": "n1"
+               }
+              },
+              {
+               "automixPreviewVideoRenderer": {}
+              }
+             ]
+            }
+           }
+          }
+         }
+        }
+       },
+       {
+        "tabRenderer": {
+         "title": "Lyrics",
+         "unselectable": true
+        }
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "broken_queue": {
+  "contents": {
+   "singleColumnMusicWatchNextResultsRenderer": {
+    "tabbedRenderer": {
+     "watchNextTabbedResultsRenderer": {
+      "tabs": [
+       {
+        "tabRenderer": {
+         "title": "Up next",
+         "content": {
+          "musicQueueRenderer": {
+           "content": {
+            "playlistPanelRenderer": {
+             "contents": [
+              {
+               "musicRowViewModel": {
+                "id": "x1",
+                "title": "Renamed"
+               }
+              },
+              {
+               "musicRowViewModel": {
+                "id": "x1",
+                "title": "Renamed"
+               }
+              }
+             ]
+            }
+           }
+          }
+         }
+        }
+       },
+       {
+        "tabRenderer": {
+         "title": "Lyrics",
+         "endpoint": {
+          "browseEndpoint": {
+           "browseId": "MPLYt_sample"
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "no_queue": {
+  "contents": {
+   "singleColumnMusicWatchNextResultsRenderer": {
+    "tabbedRenderer": {
+     "watchNextTabbedResultsRenderer": {
+      "tabs": [
+       {
+        "tabRenderer": {
+         "title": "Up next",
+         "content": {
+          "musicQueueRenderer": {
+           "content": {
+            "playlistPanelRenderer": {
+             "contents": []
+            }
+           }
+          }
+         }
+        }
+       },
+       {
+        "tabRenderer": {
+         "title": "Lyrics",
+         "endpoint": {
+          "browseEndpoint": {
+           "browseId": "MPLYt_sample"
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "renamed_tabs": {
+  "contents": {
+   "singleColumnMusicWatchNextResultsRenderer": {
+    "tabbedRenderer": {
+     "watchNextTabbedResultsRenderer": {
+      "tabs": [
+       {
+        "tabViewModel": {}
+       }
+      ]
+     }
+    }
+   }
+  }
+ }
+}

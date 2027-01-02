@@ -1,0 +1,138 @@
+{
+  "actions": [
+    {
+      "updateChannelSwitcherPageAction": {
+        "page": {
+          "channelSwitcherPageRenderer": {
+            "contents": [
+              {
+                "buttonRenderer": {
+                  "text": {
+                    "runs": [
+                      {
+                        "text": "Create a channel"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "accountItemRenderer": {
+                  "accountName": {
+                    "simpleText": "Sample Listener"
+                  },
+                  "accountPhoto": {
+                    "thumbnails": [
+                      {
+                        "url": "https://yt3.ggpht.com/sample-photo=s108-c-k-c0x00ffffff-no-rj",
+                        "width": 108,
+                        "height": 108
+                      }
+                    ]
+                  },
+                  "channelHandle": {
+                    "simpleText": "@samplelistener"
+                  },
+                  "isSelected": true,
+                  "serviceEndpoint": {
+                    "selectActiveIdentityEndpoint": {
+                      "supportedTokens": [
+                        {
+                          "accountStateToken": {
+                            "hasChannel": true
+                          }
+                        },
+                        {
+                          "datasyncIdToken": {
+                            "datasyncIdToken": "111||"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "accountItemRenderer": {
+                  "accountName": {
+                    "simpleText": "Sample Band"
+                  },
+                  "accountPhoto": {
+                    "thumbnails": [
+                      {
+                        "url": "https://yt3.ggpht.com/sample-band=s108-c-k-c0x00ffffff-no-rj",
+                        "width": 108,
+                        "height": 108
+                      }
+                    ]
+                  },
+                  "channelHandle": {
+                    "simpleText": "@sampleband"
+                  },
+                  "isSelected": false,
+                  "serviceEndpoint": {
+                    "selectActiveIdentityEndpoint": {
+                      "supportedTokens": [
+                        {
+                          "accountStateToken": {
+                            "hasChannel": true
+                          }
+                        },
+                        {
+                          "pageIdToken": {
+                            "pageId": "1234567890"
+                          }
+                        },
+                        {
+                          "datasyncIdToken": {
+                            "datasyncIdToken": "1234567890||111"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "accountItemRenderer": {
+                  "accountName": {
+                    "simpleText": "Sample Label"
+                  },
+                  "accountPhoto": {
+                    "thumbnails": [
+                      {
+                        "url": "https://yt3.ggpht.com/sample-label=s108-c-k-c0x00ffffff-no-rj",
+                        "width": 108,
+                        "height": 108
+                      }
+                    ]
+                  },
+                  "channelHandle": {
+                    "simpleText": "@samplelabel"
+                  },
+                  "isSelected": false,
+                  "serviceEndpoint": {
+                    "selectActiveIdentityEndpoint": {
+                      "supportedTokens": [
+                        {
+                          "accountStateToken": {
+                            "hasChannel": true
+                          }
+                        },
+                        {
+                          "datasyncIdToken": {
+                            "datasyncIdToken": "2345678901||111"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

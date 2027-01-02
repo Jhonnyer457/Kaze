@@ -1,0 +1,214 @@
+namespace core
+
+@derive(Eq, std.Json)
+pub struct Queue {
+    pub items: Vec<u32> = []
+    pub up_next: Vec<u32> = []
+    pub order: Vec<u64> = []
+    pub cursor: u64 = 0
+    pub active: bool = false
+    pub shuffle: bool = false
+    pub repeat: RepeatMode = .Off
+    pub seed: u64 = 0x9e3779b97f4a7c15
+    pub radio: u64 = 0
+}
+
+@overflow(wrap)
+priv fn next_rand(seed: u64) -> u64 {
+    seed * 6364136223846793005 + 1442695040888963407
+}
+
+priv fn make_order(n: u64, shuffle: bool, pin: u64, mut seed: u64) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for i in 0..n { out.push(i) }
+    if !shuffle || n <= 1 { return out }
+    out[0] = pin
+    out[pin] = 0
+    for i in 1..n {
+        seed = next_rand(seed)
+        let j = i + (seed % (n - i))
+        let tmp = out[i]
+        out[i] = out[j]
+        out[j] = tmp
+    }
+    out
+}
+
+pub fn Queue.current(q: Queue) -> Option<u32> {
+    if !q.active || q.items.is_empty() || q.cursor >= q.order.len() {
+        return .None
+    }
+    .Some(q.items[q.order[q.cursor]])
+}
+
+pub fn Queue.start(mut q: Queue, move list: Vec<u32>, at: u64) {
+    q.radio = 0
+    if list.is_empty() {
+        q.items = []
+        q.order = []
+        q.cursor = 0
+        q.active = false
+        return
+    }
+    let idx = if at < list.len() { at } else { 0 }
+    q.seed = next_rand(q.seed)
+    q.order = make_order(list.len(), q.shuffle, idx, mut q.seed)
+    q.items = move list
+    q.cursor = if q.shuffle { 0 } else { idx }
+    q.active = true
+}
+
+pub fn Queue.enqueue(mut q: Queue, track_id: u32) {
+    q.up_next.push(track_id)
+}
+
+pub fn Queue.toggle_shuffle(mut q: Queue) {
+    q.shuffle = !q.shuffle
+    q.radio = 0
+    if !q.active || q.items.is_empty() { return }
+    let cur_item = q.order[q.cursor]
+    q.seed = next_rand(q.seed)
+    q.order = make_order(q.items.len(), q.shuffle, cur_item, mut q.seed)
+    q.cursor = if q.shuffle { 0 } else { cur_item }
+}
+
+pub fn Queue.cycle_repeat(mut q: Queue) {
+    q.repeat = match q.repeat {
+        .Off => .All
+        .All => .One
+        .One => .Off
+    }
+}
+
+priv fn place_next(mut q: Queue, item: u64) {
+    if q.order.is_empty() {
+        q.order.push(item)
+        q.cursor = 0
+        return
+    }
+    let order: Vec<u64> = []
+    for i in 0..q.order.len() {
+        order.push(q.order[i])
+        if i == q.cursor { order.push(item) }
+    }
+    q.order = move order
+    q.cursor += 1
+}
+
+priv fn take_up_next(mut q: Queue) -> Option<u32> {
+    if q.up_next.is_empty() { return .None }
+    let first = q.up_next[0]
+    let rest: Vec<u32> = []
+    for i in 1..q.up_next.len() { rest.push(q.up_next[i]) }
+    q.up_next = move rest
+    q.items.push(first)
+    let new_idx = q.items.len() - 1
+    place_next(mut q, new_idx)
+    q.active = true
+    .Some(first)
+}
+
+priv fn advance_list(mut q: Queue) -> Option<u32> {
+    if !q.active || q.order.is_empty() { return .None }
+    if q.cursor + 1 < q.order.len() {
+        q.cursor += 1
+        return q.current()
+    }
+    if q.repeat == .All {
+        q.cursor = 0
+        return q.current()
+    }
+    .None
+}
+
+pub fn Queue.advance(mut q: Queue, manual: bool) -> Option<u32> {
+    if !manual && q.repeat == .One { return q.current() }
+    if take_up_next(mut q) is .Some(t) { return .Some(t) }
+    advance_list(mut q)
+}
+
+pub fn Queue.peek(q: Queue) -> Option<u32> {
+    if q.repeat == .One { return q.current() }
+    let up = q.upcoming(1)
+    if !up.is_empty() { return .Some(up[0]) }
+    if q.repeat != .All || !q.active || q.order.is_empty() { return .None }
+    .Some(q.items[q.order[0]])
+}
+
+pub fn Queue.skip_ahead(mut q: Queue, count: u64) -> Option<u32> {
+    let last: Option<u32> = .None
+    for _ in 0..count { last = q.advance(true) }
+    last
+}
+
+pub fn Queue.retreat(mut q: Queue) -> Option<u32> {
+    if !q.active || q.order.is_empty() { return .None }
+    if q.cursor > 0 {
+        q.cursor -= 1
+    } else if q.repeat == .All {
+        q.cursor = q.order.len() - 1
+    }
+    q.current()
+}
+
+pub fn Queue.has_next(q: Queue) -> bool {
+    !q.upcoming(1).is_empty() || (q.active && !q.order.is_empty() && q.repeat == .All)
+}
+
+priv fn push_capped(mut out: Vec<u32>, src: Vec<u32>, limit: u64) {
+    for id in src {
+        if out.len() >= limit { return }
+        out.push(id)
+    }
+}
+
+pub fn Queue.upcoming(q: Queue, limit: u64) -> Vec<u32> {
+    let out: Vec<u32> = []
+    push_capped(mut out, q.up_next, limit)
+    if !q.active || q.cursor + 1 >= q.order.len() { return out }
+    for i in (q.cursor + 1)..q.order.len() {
+        if out.len() >= limit { break }
+        out.push(q.items[q.order[i]])
+    }
+    out
+}
+
+pub fn Queue.append_radio(mut q: Queue, ids: Vec<u32>) {
+    for id in ids {
+        if !q.items.contains(id) {
+            let pos = q.items.len()
+            q.items.push(id)
+            q.order.push(pos)
+            q.radio += 1
+        }
+    }
+}
+
+priv fn Queue.claim(mut q: Queue, id: u32, mut radio: Vec<u64>) -> Option<u64> {
+    for i in 0..radio.len() {
+        let pos = radio[i]
+        if q.items[pos] != id { continue }
+        radio = [p for p in radio if p != pos]
+        return .Some(pos)
+    }
+    if q.items.contains(id) { return .None }
+    q.items.push(id)
+    .Some(q.items.len() - 1)
+}
+
+priv fn Queue.radio_start(q: Queue) -> u64 {
+    std.num.max(q.order.len() - std.num.min(q.radio, q.order.len()), q.cursor + 1)
+}
+
+pub fn Queue.extend(mut q: Queue, ids: Vec<u32>) {
+    if !q.active { return }
+    let at = q.radio_start()
+    let order = q.order.slice(0, at)
+    let radio = q.order.slice(at, q.order.len())
+    for id in ids {
+        if q.claim(id, mut radio) is .Some(pos) { order.push(pos) }
+    }
+    q.radio = radio.len()
+    for pos in radio { order.push(pos) }
+    q.order = move order
+}

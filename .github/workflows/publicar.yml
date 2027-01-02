@@ -1,0 +1,86 @@
+name: Publicar Kaze
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión, por ejemplo 1.0.0 (siempre mayor que la anterior)"
+        required: true
+        type: string
+      notas:
+        description: "Notas de cambios, separadas por ;"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publicar
+
+jobs:
+  publicar:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ inputs.version }}
+      NOTAS: ${{ inputs.notas }}
+      GH_TOKEN: ${{ github.token }}
+      BLOOD_VERSION: 0.0.29
+      NDK: 27.1.12297006
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Comprobar versión y secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "::error::Versión no válida"; exit 1; }
+          [ -n "$KEYSTORE_BASE64" ] || { echo "::error::Falta el secret KEYSTORE_BASE64"; exit 1; }
+          ! git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null || { echo "::error::Esa versión ya existe"; exit 1; }
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.p12"
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Instalar NDK y Blood
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK" >/dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK" >> "$GITHUB_ENV"
+          curl -fsSL "https://github.com/anomalyco/blood/raw/v$BLOOD_VERSION/tools/install/install.sh" | sh -s -- --version "$BLOOD_VERSION"
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+
+      - name: Compilar APK firmado
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          blood pkg fetch
+          export KEYSTORE_FILE="$RUNNER_TEMP/release.p12"
+          cd android
+          bash ./gradlew :app:assembleRelease --no-configuration-cache -Papp.code=$GITHUB_RUN_NUMBER -Papp.name="$VERSION"
+
+      - name: Publicar en Releases
+        run: |
+          mkdir out
+          cp android/app/build/outputs/apk/release/app-release.apk out/Kaze.apk
+          python3 - <<'PY'
+          import hashlib, json, os
+          apk = open("out/Kaze.apk", "rb").read()
+          notes = [n.strip() for n in os.environ["NOTAS"].split(";") if n.strip()]
+          json.dump({"code": int(os.environ["GITHUB_RUN_NUMBER"]), "name": os.environ["VERSION"], "size": len(apk),
+                     "sha256": hashlib.sha256(apk).hexdigest(), "notes": notes}, open("out/latest.json", "w"), ensure_ascii=False)
+          open("out/notas.md", "w").write("## Cambios\n\n" + "".join(f"- {n}\n" for n in notes))
+          PY
+          previa=$(git describe --tags --abbrev=0 2>/dev/null || true)
+          { printf '\n## Commits\n\n'; git log --pretty='- %s (%h)' ${previa:+$previa..HEAD}; } >> out/notas.md
+          gh release create "v$VERSION" out/Kaze.apk out/latest.json --target "$GITHUB_SHA" --title "Kaze $VERSION" --notes-file out/notas.md --latest
+
+      - name: Borrar la clave temporal
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.p12"

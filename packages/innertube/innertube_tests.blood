@@ -1,0 +1,430 @@
+namespace innertube
+
+test "parses recorded search fixture" {
+    provide { std.sys.Host } {
+        let raw = std.sys.Fs.read("fixtures/search.json")?
+        let tracks = parse_search(raw.view_of()) ?? []
+        assert tracks.len() == 6
+        assert tracks[0].id == "Jb6gcoR266U"
+        assert tracks[0].title == "Paper Lanterns"
+        assert tracks[0].artist == "Velvet Harbor"
+        assert tracks[0].duration_ms == 430_000
+        assert tracks[0].cover_url.starts_with("https://yt3.googleusercontent.com/")
+    }
+}
+
+test "parses recorded home playlists as cards with covers" {
+    provide { std.sys.Host } {
+        let raw = std.sys.Fs.read("fixtures/home.json")?
+        let .Some(page) = parse_home(raw.view_of()) else { assert false; return }
+        let shelves = page.shelves
+        assert shelves.len() == 2
+        assert shelves[0].picks.len() == 5
+        let .Card(first) = shelves[0].picks[0] else { assert false; return }
+        assert first.title == "Throwback Workout"
+        assert first.id == "RDCLAK5uy_n7AeQQ7AO_YuS1kymCjW_OgEkplisOXoA"
+        assert first.cover_url.contains("=w544-h544")
+    }
+}
+
+test "parses a recorded mix without view counts as albums" {
+    provide { std.sys.Host } {
+        let raw = std.sys.Fs.read("fixtures/mix.json")?
+        let .Some(next) = parse_next(raw.view_of()) else { assert false; return }
+        let tracks = next.tracks
+        assert tracks.len() == 14
+        for t in tracks {
+            assert !t.cover_url.is_empty()
+            assert !t.album.ends_with(" views")
+        }
+    }
+}
+
+test "parses recorded next and lyrics fixtures" {
+    provide { std.sys.Host } {
+        let raw_next = std.sys.Fs.read("fixtures/next.json")?
+        let .Some(next) = parse_next(raw_next.view_of()) else { assert false; return }
+        assert next.tracks.len() >= 1
+        assert !next.lyrics_browse_id.is_empty()
+        let raw_lyrics = std.sys.Fs.read("fixtures/lyrics.json")?
+        let text = parse_lyrics(raw_lyrics.view_of()) ?? ""
+        assert text.contains("Paper lanterns")
+    }
+}
+
+test "parses recorded player fixture preferring opus" {
+    provide { std.sys.Host } {
+        let raw = std.sys.Fs.read("fixtures/player.json")?
+        let .Some(info) = parse_player(raw.view_of(), PLAYER_UA) else {
+            assert false
+            return
+        }
+        assert info.mime.contains("opus")
+        assert info.bitrate >= 200_000
+        assert info.duration_ms > 400_000
+    }
+}
+
+test "client replays recorded fixtures over http stub" {
+    provide { std.sys.Host } {
+        let search_body = std.sys.Fs.read_text("fixtures/search.json")?
+        let player_body = std.sys.Fs.read_text("fixtures/player.json")?
+        provide { http.Client.Stub(.empty()) } {
+            http.ClientStubCtrl.on_post("/youtubei/v1/search", 200, search_body)
+            http.ClientStubCtrl.on_post("/youtubei/v1/player", 200, player_body)
+            let tracks = search_songs("velvet harbor")?
+            assert tracks.len() == 6
+            let stream = resolve_innertube("guest", tracks[0].id)?
+            assert stream.mime.contains("opus")
+            assert !stream.from_fallback
+        }
+    }
+}
+
+test "parses library playlists and skips the new playlist button" {
+    provide { std.sys.Host } {
+        let raw = std.sys.Fs.read("fixtures/library.json")?
+        let cards = parse_library(raw.view_of()) ?? []
+        assert cards.len() == 3
+        assert cards[0].id == "LM"
+        assert cards[1].id == "PLroadtrip"
+        assert cards[1].by == "You • 42 tracks"
+    }
+}
+
+test "account proof matches the known sapisid hash" {
+    let account = Account.from_cookie("SID=a; __Secure-3PAPISID=other; SAPISID=abc/def; HSID=b")
+    assert account.signed_in()
+    assert account.key == "abc/def"
+    assert account.proof(1_700_000_000) == "SAPISIDHASH 1700000000_523b01f033dd8ed738175261f406736fe239c73d"
+    assert !Account.from_cookie("SID=a; HSID=b").signed_in()
+}
+
+test "only a signed in account sends its cookie" {
+    provide { std.sys.Host } {
+        let home = std.sys.Fs.read_text("fixtures/home.json")?
+        provide { http.Client.Stub(.empty()) } {
+            http.ClientStubCtrl.on_post("/youtubei/v1/browse", 200, home)
+            let _ = fetch_home(Account {}, "")?
+            let _ = fetch_home(Account.from_cookie("SAPISID=k"), "")?
+            let sent = http.ClientStubCtrl.requests()
+            assert sent[0].headers.get("Cookie") is .None
+            assert sent[1].headers.get("Cookie") == .Some("SAPISID=k")
+            assert sent[1].headers.get("Authorization") is .Some(_)
+        }
+    }
+}
+
+test "a signed in request names the chosen channel" {
+    provide { std.sys.Host } {
+        let home = std.sys.Fs.read_text("fixtures/home.json")?
+        provide { http.Client.Stub(.empty()) } {
+            http.ClientStubCtrl.on_post("/youtubei/v1/browse", 200, home)
+            let member = Account.from_cookie("SAPISID=k")
+            let _ = fetch_home(member, "")?
+            member.page_id = "1234567890"
+            let _ = fetch_home(member, "")?
+            let sent = http.ClientStubCtrl.requests()
+            assert sent[0].headers.get("X-Goog-PageId") is .None
+            assert sent[1].headers.get("X-Goog-PageId") == .Some("1234567890")
+        }
+    }
+}
+
+test "the channel list names every channel and is asked for the whole account" {
+    provide { std.sys.Host } {
+        let list = std.sys.Fs.read_text("fixtures/channels.json")?
+        provide { http.Client.Stub(.empty()) } {
+            http.ClientStubCtrl.on_post("/youtubei/v1/account/accounts_list", 200, list)
+            let member = Account.from_cookie("SAPISID=k")
+            member.page_id = "1234567890"
+            let found = fetch_channels(member)?
+            assert [c.page_id.clone() for c in found] == ["", "1234567890", "2345678901"]
+            assert found[1].who.name == "Sample Band" && found[1].who.handle == "@sampleband"
+            assert found[1].who.photo_url.starts_with("https://yt3.ggpht.com/sample-band")
+            let sent = http.ClientStubCtrl.requests()
+            assert sent[0].headers.get("X-Goog-PageId") is .None
+            let asked = if sent[0].body is .Json { data } { data.clone() } else { "" }
+            assert asked.contains("\"clientName\":\"WEB\"")
+        }
+    }
+}
+
+test "a channel is read from the short menu too" {
+    let found = parse_channels(std.bytes.of_str("{\"actions\":[{\"accountItem\":{\"accountName\":{\"runs\":[{\"text\":\"Sample\"}]}}}]}").view_of())
+    assert [c.who.name.clone() for c in found] == ["Sample"]
+}
+
+test "an answer without channels is no channel list" {
+    for raw in ["", "[1,null]", "{\"accountItem\":[]}", "{\"actions\":[{\"accountItem\":{\"accountName\":7}}]}", "{\"actions\":["] {
+        assert parse_channels(std.bytes.of_str(raw).view_of()).is_empty()
+    }
+}
+
+test "the account menu names the member with a handle and a photo" {
+    provide { std.sys.Host } {
+        let menu = std.sys.Fs.read_text("fixtures/account_menu.json")?
+        provide { http.Client.Stub(.empty()) } {
+            http.ClientStubCtrl.on_post("/youtubei/v1/account/account_menu", 200, menu)
+            let who = fetch_profile(Account.from_cookie("SAPISID=k"))?
+            assert who.name == "Sample Listener"
+            assert who.handle == "@samplelistener"
+            assert who.photo_url.starts_with("https://yt3.ggpht.com/sample-photo")
+            assert http.ClientStubCtrl.requests()[0].headers.get("Cookie") == .Some("SAPISID=k")
+        }
+    }
+}
+
+test "an account menu without a member is no profile" {
+    for raw in ["{}", "{\"actions\":[]}", "{\"actions\":[{\"openPopupAction\":{\"popup\":{}}}]}"] {
+        assert parse_profile(std.bytes.of_str(raw).view_of()) is .None
+    }
+}
+
+test "native streams ask as a guest and must serve the last byte" {
+    provide { std.sys.Host, std.tasks.PoolTasks, SixLine.Canned("") } {
+        let url = "https://media.example.invalid/play?clen=5000&dur=9"
+        let format = "{\"url\":\"$url\",\"mimeType\":\"audio/webm; codecs=opus\",\"bitrate\":1000}"
+        let player = "{\"playabilityStatus\":{\"status\":\"OK\"},\"streamingData\":{\"adaptiveFormats\":[$format]}}"
+        provide { http.Client.Stub(.empty()) } {
+            http.ClientStubCtrl.on_post("/youtubei/v1/visitor_id", 200, "{\"responseContext\":{\"visitorData\":\"g1\"}}")
+            http.ClientStubCtrl.on_post("/youtubei/v1/player", 200, player)
+            http.ClientStubCtrl.on_get("/play", 206, "ab")
+            let guest = ""
+            let info = resolve_stream(mut guest, "v1")?
+            assert guest == "g1"
+            assert info.url == url && !info.from_fallback
+            let sent = http.ClientStubCtrl.requests()
+            assert sent.len() == 3
+            assert sent[2].headers.get("Range") == .Some("bytes=4998-4999")
+        }
+    }
+}
+
+test "liked songs are read page by page with album and length" {
+    provide { std.sys.Host } {
+        let .Some(first) = parse_likes(std.sys.Fs.read("fixtures/likes.json")?.view_of()) else { assert false; return }
+        assert first.tracks.len() == 3 && first.next == "page-2"
+        let .Some(more) = parse_likes(std.sys.Fs.read("fixtures/likes_more.json")?.view_of()) else { assert false; return }
+        assert more.tracks.len() == 3 && more.next.is_empty()
+        assert more.tracks[1].artist == "Shawn Mendes"
+        assert more.tracks[1].album == "Illuminate (Deluxe)"
+        assert more.tracks[1].duration_ms == 200_000
+    }
+}
+
+test "a signed out answer or an unreadable next page is not an empty list of likes" {
+    let out = "{\"responseContext\":{\"serviceTrackingParams\":[{\"service\":\"G\",\"params\":[{\"key\":\"logged_in\",\"value\":\"0\"}]}]},\"contents\":{}}"
+    assert parse_likes(std.bytes.of_str(out).view_of()) is .None
+    assert parse_likes(std.bytes.of_str("{}").view_of()) is .None
+    let odd = "{\"responseContext\":{},\"onResponseReceivedActions\":[{\"appendContinuationItemsAction\":{\"continuationItems\":[{\"continuationItemRenderer\":{}}]}}]}"
+    assert parse_likes(std.bytes.of_str(odd).view_of()) is .None
+    let none = "{\"responseContext\":{},\"contents\":{}}"
+    assert parse_likes(std.bytes.of_str(none).view_of()) is .Some(page) && page.tracks.is_empty()
+}
+
+test "a like goes to the account with its proof" {
+    provide { std.sys.Host } {
+        provide { http.Client.Stub(.empty()) } {
+            http.ClientStubCtrl.on_post("/youtubei/v1/like/like", 200, "{}")
+            http.ClientStubCtrl.on_post("/youtubei/v1/like/removelike", 401, "{}")
+            let account = Account.from_cookie("SAPISID=k")
+            rate_song(account, "v1", true)?
+            assert (try rate_song(account, "v1", false)).ok() is .None
+            let sent = http.ClientStubCtrl.requests()
+            assert sent[0].headers.get("Authorization") is .Some(_)
+        }
+    }
+}
+
+test "parses timed lyrics and finds none in plain ones" {
+    provide { std.sys.Host } {
+        let raw = std.sys.Fs.read("fixtures/lyrics_timed.json")?
+        let .Some(timed) = parse_timed_lyrics(raw.view_of()) else { assert false; return }
+        assert timed.lines.len() == 18
+        assert timed.lines[2] == core.LyricLine { at_ms: 8000, text: "Every window holds a name" }
+        assert timed.source == "Source: Fixture"
+        assert timed.text.contains("Hold on, hold on")
+        let plain = std.sys.Fs.read("fixtures/lyrics.json")?
+        assert parse_timed_lyrics(plain.view_of()) is .Some(none) && none.lines.is_empty()
+    }
+}
+
+priv const ONE_ROW: str = "{\"musicResponsiveListItemRenderer\":{\"flexColumns\":[{\"musicResponsiveListItemFlexColumnRenderer\":{\"text\":{\"runs\":[{\"text\":\"Only one\",\"navigationEndpoint\":{\"watchEndpoint\":{\"videoId\":\"v1\"}}}]}}}]}}"
+
+test "a playlist of a single song opens, also when its row has no play button" {
+    provide { std.sys.Host } {
+        let page = "{\"responseContext\":{},\"contents\":{\"twoColumnBrowseResultsRenderer\":{\"secondaryContents\":{\"sectionListRenderer\":{\"contents\":[{\"musicPlaylistShelfRenderer\":{\"contents\":[$ONE_ROW]}}]}}}}}"
+        provide { http.Client.Stub(.empty()) } {
+            http.ClientStubCtrl.on_post("/youtubei/v1/browse", 200, page)
+            let found = fetch_mix(Account {}, "PL1")?
+            assert found.tracks.len() == 1 && found.next.is_empty()
+            assert found.tracks[0].id == "v1" && found.tracks[0].title == "Only one"
+        }
+    }
+}
+
+test "a mix without a page of its own is read from the player queue, wrapped songs too" {
+    provide { std.sys.Host } {
+        let song = "{\"playlistPanelVideoRenderer\":{\"videoId\":\"v2\",\"title\":{\"runs\":[{\"text\":\"Wrapped\"}]}}}"
+        let items = "[{\"playlistPanelVideoWrapperRenderer\":{\"primaryRenderer\":$song}},$song]"
+        let queue = "{\"musicQueueRenderer\":{\"content\":{\"playlistPanelRenderer\":{\"contents\":$items}}}}"
+        let next = "{\"contents\":{\"singleColumnMusicWatchNextResultsRenderer\":{\"tabbedRenderer\":{\"watchNextTabbedResultsRenderer\":{\"tabs\":[{\"tabRenderer\":{\"content\":$queue}}]}}}}}"
+        provide { http.Client.Stub(.empty()) } {
+            http.ClientStubCtrl.on_post("/youtubei/v1/browse", 200, "{\"responseContext\":{}}")
+            http.ClientStubCtrl.on_post("/youtubei/v1/next", 200, next)
+            let found = fetch_mix(Account {}, "RD1")?
+            assert found.tracks.len() == 2 && found.tracks[0].id == "v2"
+        }
+    }
+}
+
+priv fn picked(pick: core.Pick) -> str {
+    match pick { .Song(t) => "song ${t.id}", .Card(c) => "card ${c.id}" }
+}
+
+test "home is read whole: the speed dial, songs in columns, mixed cards, moods and the next page" {
+    provide { std.sys.Host } {
+        let .Some(page) = parse_home(std.sys.Fs.read("fixtures/home_own.json")?.view_of()) else { assert false; return }
+        assert [x.title.clone() for x in page.shelves] == ["Speed dial", "Song mixes", "Mixed for you"]
+        assert page.shelves[0].shape == .Dial && page.shelves[1].shape == .Songs && page.shelves[2].shape == .Cards
+        assert page.shelves[0].picks.len() == 14 && page.shelves[1].picks.len() == 14 && page.shelves[2].picks.len() == 10
+        assert picked(page.shelves[0].picks[0]).starts_with("song ") && picked(page.shelves[0].picks[2]).starts_with("card MPREb_")
+        assert page.shelves[1].picks[0] is .Song(t) && !t.artist.is_empty() && !t.album.is_empty() && !t.album.contains("plays")
+        assert page.moods.len() == 11 && page.moods[1].name == "Workout" && page.moods[1].key == "mood1"
+        assert page.next == "page-2"
+        let .Some(more) = parse_home(std.sys.Fs.read("fixtures/home_more.json")?.view_of()) else { assert false; return }
+        assert more.shelves.len() == 1 && more.next.is_empty() && more.shelves[0].note == "Similar to"
+        let kinds = [picked(p)[0..9].clone() for p in more.shelves[0].picks]
+        assert kinds.len() == 6 && kinds[1] == "card OLAK" && kinds[2].starts_with("song") && kinds[3] == "card UCar"
+    }
+}
+
+test "an album opens through its list and an artist through the top songs" {
+    provide { std.sys.Host } {
+        assert card_id("VLPL1") == "PL1" && card_id("MPREb_1") == "MPREb_1" && card_id("UC1") == "UC1" && card_id("FEmusic_x").is_empty()
+        let album = "{\"microformat\":{\"microformatDataRenderer\":{\"urlCanonical\":\"https://music.youtube.com/playlist?list=OLAK5uy_a&x=1\"}}}"
+        assert parse_album_list(std.bytes.of_str(album).view_of()) == "OLAK5uy_a"
+        let shelf = "{\"musicShelfRenderer\":{\"contents\":[$ONE_ROW],\"bottomEndpoint\":{\"browseEndpoint\":{\"browseId\":\"VLOLAK5uy_top\"}}}}"
+        let artist = "{\"contents\":{\"singleColumnBrowseResultsRenderer\":{\"tabs\":[{\"tabRenderer\":{\"content\":{\"sectionListRenderer\":{\"contents\":[$shelf]}}}}]}}}"
+        let .Some((list, few)) = parse_artist(std.bytes.of_str(artist).view_of()) else { assert false; return }
+        assert list == "OLAK5uy_top" && few.tracks.len() == 1
+        provide { http.Client.Stub(.empty()) } {
+            http.ClientStubCtrl.on_post("/youtubei/v1/browse", 200, artist)
+            http.ClientStubCtrl.on_post("/youtubei/v1/next", 200, "{}")
+            assert fetch_mix(Account {}, "UC1")?.tracks.len() == 1
+        }
+    }
+}
+
+test "a podcast episode on the home page is something to play" {
+    let episode = "{\"musicMultiRowListItemRenderer\":{\"onTap\":{\"watchEndpoint\":{\"videoId\":\"ep1\"}},\"title\":{\"runs\":[{\"text\":\"One\"}]},\"secondTitle\":{\"runs\":[{\"text\":\"The Show\"}]}}}"
+    let shelf = "{\"musicCarouselShelfRenderer\":{\"numItemsPerColumn\":\"3\",\"contents\":[$episode]}}"
+    let .Some(page) = parse_home(std.bytes.of_str("{\"continuationContents\":{\"sectionListContinuation\":{\"contents\":[$shelf]}}}").view_of()) else { assert false; return }
+    assert page.shelves.len() == 1 && page.shelves[0].shape == .Songs
+    assert page.shelves[0].picks[0] == .Song(core.Track { id: "ep1", title: "One", artist: "The Show" })
+}
+
+test "a guest that is turned away is replaced a few times before giving up" {
+    provide { std.tasks.PoolTasks, SixLine.Canned(""), http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_post("/youtubei/v1/visitor_id", 200, "{\"responseContext\":{\"visitorData\":\"g1\"}}")
+        http.ClientStubCtrl.on_post("/youtubei/v1/player", 200, "{\"playabilityStatus\":{\"status\":\"LOGIN_REQUIRED\"}}")
+        let guest = "old"
+        assert (try resolve_native(mut guest, "v1")) is .Err(.Account { .. })
+        assert guest.is_empty()
+        let asked = [r.url.contains("visitor_id") for r in http.ClientStubCtrl.requests()]
+        assert asked == [false, true, false, true, false, true, false]
+    }
+}
+
+test "a network that YouTube checks for bots is not asked again and again" {
+    provide { std.tasks.PoolTasks, SixLine.Canned(""), http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_post("/youtubei/v1/player", 200, "{\"playabilityStatus\":{\"status\":\"UNPLAYABLE\",\"reason\":\"Sign in to confirm you’re not a bot\"}}")
+        let guest = "old"
+        assert (try resolve_native(mut guest, "v1")) is .Err(.Refused)
+        assert guest.is_empty() && http.ClientStubCtrl.requests().len() == 1
+        assert Error.Refused.message().contains("this network")
+    }
+}
+
+test "a song refused over IPv4 is asked for once more over IPv6 with the same guest" {
+    let format = "{\"url\":\"https://media.example.invalid/play?clen=5000&dur=9\",\"mimeType\":\"audio/webm; codecs=opus\",\"bitrate\":1000}"
+    let open = "{\"playabilityStatus\":{\"status\":\"OK\"},\"streamingData\":{\"adaptiveFormats\":[$format]}}"
+    let shut = "{\"playabilityStatus\":{\"status\":\"LOGIN_REQUIRED\",\"reason\":\"Sign in to confirm you’re not a bot\"}}"
+    for (answer, plays) in [(open, true), (shut.clone(), false)] {
+        provide { std.tasks.PoolTasks, SixLine.Canned(answer), http.Client.Stub(.empty()) } {
+            http.ClientStubCtrl.on_post("/youtubei/v1/player", 200, shut)
+            http.ClientStubCtrl.on_get("/play", 206, "ab")
+            let guest = "old"
+            let got = try resolve_native(mut guest, "v1")
+            assert got is .Ok(_) == plays && got is .Err(.Refused) != plays
+            assert guest == (if plays { "old" } else { "" })
+        }
+    }
+}
+
+test "only a public IPv6 address is dialed" {
+    assert six_address(["142.250.0.1", "::1", "fe80::1", "2a00:1450:4001:81b::200a"]) is .Some(_)
+    assert six_address(["142.250.0.1", "::1", "fd00::1"]) is .None && six_address([]) is .None
+}
+
+priv fn read_answer(raw: str) -> Option<str> {
+    let .Some(body) = (try body_of(std.bytes.of_str(raw).view_of())).ok() else { return .None }
+    (try std.text.from_utf8(body)).ok()
+}
+
+test "an answer over IPv6 counts only when it is whole and good" {
+    assert read_answer("HTTP/1.0 200 OK\r\nServer: x\r\n\r\n{}\r\n\r\n") == .Some("{}\r\n\r\n")
+    for bad in ["", "HTTP/1.0 200 OK\r\n", "HTTP/1.0 403 Forbidden\r\n\r\n{}", "nonsense\r\n\r\n{}", "HTTP/1.0\r\n\r\n{}"] { assert read_answer(bad) is .None }
+}
+
+test "a server that closes without a TLS goodbye still ends its answer" {
+    assert is_over(.Ended) && is_over(.Failed { error: .Truncated { at: .Connected } })
+    assert !is_over(.Blocked)
+}
+
+priv fn player_answer(status: str) -> str { "{\"playabilityStatus\":{\"status\":\"$status\"}}" }
+
+priv fn fault() -> Error needs { http.Client } { (try resolve_innertube("g", "v1")).err() ?? Error.Cancelled }
+
+test "a refused song, a refused account, a slow answer and no connection are told apart" {
+    provide { http.Client.Stub(.empty()) } {
+        assert fault() is .Offline { .. }
+        http.ClientStubCtrl.set_default_reply(.Some(.Err { kind: .Timeout { phase: .Total } }))
+        assert fault() == Error.TimedOut
+        http.ClientStubCtrl.set_default_reply(.Some(.Ok { status: 403 }))
+        assert fault() is .Account { .. }
+        http.ClientStubCtrl.set_default_reply(.Some(.Ok { status: 503 }))
+        assert fault() is .Http { .. }
+        http.ClientStubCtrl.set_default_reply(.Some(.Ok { status: 200, body: std.bytes.of_str(player_answer("LOGIN_REQUIRED")) }))
+        assert fault() is .Account { .. }
+        http.ClientStubCtrl.set_default_reply(.Some(.Ok { status: 200, body: std.bytes.of_str(player_answer("ERROR")) }))
+        assert fault() is .Unplayable { .. } && fault().message() == "This song is not available"
+    }
+}
+
+test "a helper that hangs is ended at its limit" {
+    provide { std.sys.Host } {
+        let quick = std.sys.command("echo")
+        quick.args = ["hi"]
+        assert run_within(quick, 5_000_000_000) == .Some("hi")
+        let stuck = std.sys.command("sleep")
+        stuck.args = ["30"]
+        let start = std.sys.Clock.now()
+        assert run_within(stuck, 50_000_000) is .None
+        assert std.sys.Clock.now() - start < 10_000_000_000
+    }
+}
+
+test "fetching lyrics with a cached browse id skips the extra next request" {
+    provide { std.sys.Host } {
+        let body = std.sys.Fs.read_text("fixtures/lyrics_timed.json")?
+        provide { http.Client.Stub(.empty()) } {
+            http.ClientStubCtrl.on_post("/youtubei/v1/browse", 200, body)
+            let got = fetch_lyrics_by_id("v1", "MPLYt_cached")?
+            assert got.text.contains("Hold on, hold on")
+            let sent = http.ClientStubCtrl.requests()
+            assert sent.len() == 1 && sent[0].url.contains("/youtubei/v1/browse")
+        }
+    }
+}

@@ -1,0 +1,229 @@
+namespace innertube
+
+@derive(std.Json)
+pub struct HomePage {
+    pub shelves: Vec<core.Feed> = []
+    pub moods: Vec<core.Mood> = []
+    pub next: str = ""
+}
+
+fn reach_in(c: std.json.Cursor, path: str) -> Option<std.json.Cursor> {
+    let .Some(cut) = (try path.find(".")).ok() else { return opt_obj(c, path) }
+    let .Some(inner) = opt_obj(c, path[0..cut]) else { return .None }
+    reach_in(inner, path[cut + 1..path.len()])
+}
+
+fn text_in(c: std.json.Cursor, path: str, key: str) -> str {
+    if reach_in(c, path) is .Some(at) { read_str(at, key) } else { "" }
+}
+
+priv fn runs_in(c: std.json.Cursor, key: str) -> str {
+    if opt_obj(c, key) is .Some(t) { join_runs(t).trim() } else { "" }
+}
+
+priv fn last_source(item: std.json.Cursor) -> str {
+    let .Some(cur) = reach_in(item, "contentImage.thumbnailViewModel.image.sources") else { return "" }
+    let url = ""
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(x) {
+        let found = read_str(x, "url")
+        if !found.is_empty() { url = found }
+    }
+    url
+}
+
+pub fn card_id(browse_id: str) -> str {
+    for (mark, cut) in [("VL", 2u64), ("MPSP", 4), ("MPRE", 0), ("UC", 0)] {
+        if browse_id.starts_with(mark) { return browse_id[cut..browse_id.len()].clone() }
+    }
+    ""
+}
+
+priv fn played_list(item: std.json.Cursor) -> str {
+    let .Some(ep) = play_endpoint(item, "thumbnailOverlay") else { return "" }
+    let list = text_in(ep, "watchPlaylistEndpoint", "playlistId")
+    if list.is_empty() { text_in(ep, "watchEndpoint", "playlistId") } else { list }
+}
+
+priv fn two_row_card_id(item: std.json.Cursor) -> str {
+    let id = card_id(text_in(item, "navigationEndpoint.browseEndpoint", "browseId"))
+    if !id.is_empty() && !id.starts_with("MPRE") { return id }
+    let list = played_list(item)
+    if list.is_empty() { id } else { list }
+}
+
+priv fn two_row_pick(item: std.json.Cursor) -> Option<core.Pick> {
+    if parse_two_row_item(item) is .Some(t) { return .Some(.Song(t)) }
+    let id = two_row_card_id(item)
+    let title = runs_in(item, "title")
+    if id.is_empty() || title.is_empty() { return .None }
+    .Some(.Card(core.Card { id, title, by: runs_in(item, "subtitle"), cover_url: music_thumbnail(item, "thumbnailRenderer") }))
+}
+
+priv fn dial_pick(item: std.json.Cursor) -> Option<core.Pick> {
+    let title = text_in(item, "metadata.lockupMetadataViewModel.title", "content").trim()
+    let .Some(tap) = reach_in(item, "rendererContext.commandContext.onTap.innertubeCommand") else { return .None }
+    if title.is_empty() { return .None }
+    let cover_url = last_source(item)
+    let song = text_in(tap, "watchEndpoint", "videoId")
+    if !song.is_empty() { return .Some(.Song(core.Track { id: song, title, cover_url })) }
+    let id = card_id(text_in(tap, "browseEndpoint", "browseId"))
+    if id.is_empty() { .None } else { .Some(.Card(core.Card { id, title, cover_url })) }
+}
+
+priv fn episode_pick(item: std.json.Cursor) -> Option<core.Pick> {
+    let id = text_in(item, "onTap.watchEndpoint", "videoId")
+    let title = runs_in(item, "title")
+    if id.is_empty() || title.is_empty() { return .None }
+    .Some(.Song(core.Track { id, title, artist: runs_in(item, "secondTitle"), cover_url: music_thumbnail(item, "thumbnail") }))
+}
+
+priv fn read_pick(el: std.json.Cursor) -> Option<core.Pick> {
+    if opt_obj(el, "musicTwoRowItemRenderer") is .Some(item) { return two_row_pick(item) }
+    if opt_obj(el, "lockupViewModel") is .Some(item) { return dial_pick(item) }
+    if opt_obj(el, "musicMultiRowListItemRenderer") is .Some(item) { return episode_pick(item) }
+    let .Some(row) = opt_obj(el, "musicResponsiveListItemRenderer") else { return .None }
+    let .Some(t) = parse_liked_row(row) else { return .None }
+    .Some(.Song(t))
+}
+
+priv struct Picks {
+    found: Vec<core.Pick> = []
+    odd: bool = false
+}
+
+priv fn is_idle_pick(el: std.json.Cursor) -> bool {
+    if is_idle_row(el) || has_any(el, ["musicNavigationButtonRenderer"]) { return true }
+    let card = text_in(el, "musicTwoRowItemRenderer.navigationEndpoint.browseEndpoint", "browseId")
+    let dial = text_in(el, "lockupViewModel.rendererContext.commandContext.onTap.innertubeCommand.browseEndpoint", "browseId")
+    !card.is_empty() || !dial.is_empty()
+}
+
+priv fn read_picks(shelf: std.json.Cursor) -> Picks {
+    let .Some(cur) = opt_list(shelf, "contents") else { return Picks { odd: true } }
+    let out = Picks {}
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(el) {
+        if read_pick(el) is .Some(pick) { out.found.push(move pick) } else { out.odd = out.odd || !is_idle_pick(el) }
+    }
+    out
+}
+
+priv fn carousel_feed(car: std.json.Cursor) -> core.Feed {
+    let shape: core.Shape = if read_count(car, "numItemsPerColumn") is .None { .Cards } else { .Songs }
+    let feed = core.Feed { shape }
+    if reach_in(car, "header.musicCarouselShelfBasicHeaderRenderer") is .Some(head) {
+        feed.title = runs_in(head, "title")
+        feed.note = runs_in(head, "strapline")
+    }
+    feed
+}
+
+priv fn dial_feed(grid: std.json.Cursor) -> core.Feed {
+    let title = text_in(grid, "header.sectionHeaderViewModel.headline", "content")
+    core.Feed { title, shape: .Dial }
+}
+
+priv struct Sections {
+    shelves: Vec<core.Feed> = []
+    broken: bool = false
+    unknown: bool = false
+}
+
+priv fn Sections.shelve(mut s: Sections, shelf: std.json.Cursor, move feed: core.Feed) {
+    let picks = read_picks(shelf)
+    if picks.found.is_empty() {
+        s.broken = s.broken || picks.odd
+        return
+    }
+    feed.picks = move picks.found
+    s.shelves.push(move feed)
+}
+
+priv fn Sections.read(mut s: Sections, sec: std.json.Cursor) {
+    if opt_obj(sec, "musicCarouselShelfRenderer") is .Some(car) { return s.shelve(car, carousel_feed(car)) }
+    if opt_obj(sec, "musicGridCarouselShelfViewModel") is .Some(grid) { return s.shelve(grid, dial_feed(grid)) }
+    s.unknown = s.unknown || !(is_note(sec) || has_any(sec, ["musicTastebuilderShelfRenderer"]))
+}
+
+priv fn read_moods(list: std.json.Cursor) -> Vec<core.Mood> {
+    let out: Vec<core.Mood> = []
+    let .Some(cur) = reach_in(list, "header.chipCloudRenderer.chips") else { return out }
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(el) {
+        let .Some(chip) = opt_obj(el, "chipCloudChipRenderer") else { continue }
+        let mood = core.Mood { name: runs_in(chip, "text"), key: text_in(chip, "navigationEndpoint.browseEndpoint", "params") }
+        if !mood.name.is_empty() && !mood.key.is_empty() { out.push(move mood) }
+    }
+    out
+}
+
+priv fn next_home(list: std.json.Cursor) -> str {
+    let .Some(cur) = opt_list(list, "continuations") else { return "" }
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(el) {
+        let token = text_in(el, "nextContinuationData", "continuation")
+        if !token.is_empty() { return token }
+    }
+    ""
+}
+
+fn section_list(root: std.json.Cursor) -> Option<std.json.Cursor> {
+    if opt_obj(root, "continuationContents") is .Some(more) { return opt_obj(more, "sectionListContinuation") }
+    let .Some(tabs) = reach_in(root, "contents.singleColumnBrowseResultsRenderer.tabs") else { return .None }
+    first_in(tabs, "tabRenderer.content.sectionListRenderer")
+}
+
+priv fn is_home_readable(root: std.json.Cursor, found: Sections, next: str) -> bool {
+    if !found.shelves.is_empty() { return true }
+    if has_any(root, ["continuationContents"]) { return !found.broken || !next.is_empty() }
+    !found.broken && !found.unknown
+}
+
+pub fn parse_home(raw: [u8]) -> Option<HomePage> {
+    let .Some(root) = document(raw) else { return .None }
+    let .Some(list) = section_list(root) else { return .None }
+    let .Some(cur) = opt_list(list, "contents") else { return .None }
+    let found = Sections {}
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(sec) { found.read(sec) }
+    let next = next_home(list)
+    if !is_home_readable(root, found, next) { return .None }
+    .Some(HomePage { shelves: move found.shelves, moods: read_moods(list), next })
+}
+
+priv fn is_home_end(raw: [u8]) -> bool {
+    let .Some(tabs) = reach_in(std.json.Cursor.new(raw), "contents.singleColumnBrowseResultsRenderer.tabs") else { return false }
+    let .Some(tab) = first_in(tabs, "tabRenderer") else { return false }
+    text_in(tab, "endpoint.browseEndpoint", "browseId") == "FEmusic_home" && !has_any(tab, ["content"])
+}
+
+fn parse_more_home(raw: [u8]) -> Option<HomePage> {
+    if is_home_end(raw) { .Some(HomePage {}) } else { parse_home(raw) }
+}
+
+pub fn parse_album_list(raw: [u8]) -> str {
+    let url = text_in(std.json.Cursor.new(raw), "microformat.microformatDataRenderer", "urlCanonical")
+    let parts = url.split("list=")
+    if parts.len() == 2 { parts[1].split("&")[0].clone() } else { "" }
+}
+
+priv fn read_top_songs(shelf: std.json.Cursor) -> Option<(str, SongPage)> {
+    let list = card_id(text_in(shelf, "bottomEndpoint.browseEndpoint", "browseId"))
+    let picks = read_picks(shelf)
+    let page = SongPage {}
+    for pick in picks.found { if pick is .Song(t) { page.tracks.push(t.clone()) } }
+    if picks.odd && page.tracks.is_empty() && list.is_empty() { return .None }
+    .Some((list, page))
+}
+
+priv fn is_artist_part(sec: std.json.Cursor) -> bool {
+    is_note(sec) || has_any(sec, ["musicCarouselShelfRenderer", "musicDescriptionShelfRenderer"])
+}
+
+pub fn parse_artist(raw: [u8]) -> Option<(str, SongPage)> {
+    let .Some(root) = document(raw) else { return .None }
+    let .Some(list) = section_list(root) else { return .None }
+    let .Some(cur) = opt_list(list, "contents") else { return .None }
+    let known = true
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(sec) {
+        if opt_obj(sec, "musicShelfRenderer") is .Some(shelf) { return read_top_songs(shelf) }
+        if !is_artist_part(sec) { known = false }
+    }
+    if known { .Some(("", SongPage {})) } else { .None }
+}

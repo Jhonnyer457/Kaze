@@ -1,0 +1,46 @@
+namespace innertube
+
+priv const ALBUMS: str = "EgWKAQIYAWoMEAMQBBAJEAoQBRAV"
+priv const ARTISTS: str = "EgWKAQIgAWoMEAMQBBAJEAoQBRAV"
+priv const PLAYLISTS: str = "EgeKAQQoAEABagwQAxAEEAkQChAFEBU%3D"
+priv const ARTISTS_MOST: u64 = 3
+
+priv fn read_found_card(el: std.json.Cursor) -> Option<core.Card> {
+    let .Some(item) = opt_obj(el, "musicResponsiveListItemRenderer") else { return .None }
+    let id = card_id(text_in(item, "navigationEndpoint.browseEndpoint", "browseId"))
+    let .Some(cols) = opt_obj(item, "flexColumns") else { return .None }
+    let title = flex_col_text(cols, 0)
+    if id.is_empty() || title.is_empty() { return .None }
+    .Some(core.Card { id, title, by: flex_col_text(cols, 1), cover_url: music_thumbnail(item, "thumbnail") })
+}
+
+@derive(Copy)
+pub enum Kind { Artists, Albums, Playlists }
+
+priv fn Kind.filter(k: Kind) -> str {
+    match k { .Artists => ARTISTS, .Albums => ALBUMS, .Playlists => PLAYLISTS }
+}
+
+priv fn Kind.part(k: Kind) -> str {
+    match k { .Artists => "the artists found", .Albums => "the albums found", .Playlists => "the playlists found" }
+}
+
+pub fn search_cards(query: str, kind: Kind) -> Vec<core.Card> needs { http.Client } fails { Error } {
+    let raw = post_search(SearchBody { query: query.clone(), params: kind.filter() })?
+    let .Some(cards) = parse_found(raw.view_of(), read_found_card) else { fail change_in(kind.part()) }
+    cards
+}
+
+priv fn cards_feed(title: str, cards: Vec<core.Card>) -> core.Feed {
+    core.Feed { title: title.clone(), shape: .Cards, picks: [core.Pick.Card(c.clone()) for c in cards] }
+}
+
+pub fn catalog_feeds(artists: Vec<core.Card>, albums: Vec<core.Card>, playlists: Vec<core.Card>) -> Vec<core.Feed> {
+    let top: Vec<core.Card> = []
+    for c in artists { if top.len() < ARTISTS_MOST { top.push(c.clone()) } }
+    for c in albums { top.push(c.clone()) }
+    let feeds: Vec<core.Feed> = []
+    if !top.is_empty() { feeds.push(cards_feed("Artists and albums", top)) }
+    if !playlists.is_empty() { feeds.push(cards_feed("Playlists", playlists)) }
+    feeds
+}

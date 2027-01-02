@@ -1,0 +1,226 @@
+namespace core
+
+@derive(Eq)
+pub enum Ask {
+    LoadHome { mood: str },
+    Search { query: str },
+    FetchNext { video_id: str },
+    FetchLyrics { video_id: str },
+    ResolveAndPlay { track_idx: u32, video_id: str },
+    Prefetch { video_id: str },
+    DropStream,
+    LoadLikes { fresh: bool },
+    Rate { video_id: str, liked: bool },
+    EnterChannel { page_id: str },
+    FindClip { track: Track },
+}
+
+@derive(Eq)
+pub enum Order {
+    PlayUrl { take: u64, url: str, user_agent: str },
+    Prepare { take: u64, url: str, user_agent: str },
+    Unprepare,
+    SetPaused(bool),
+    Stop,
+    SeekMs(u64),
+    SetVolume { volume: u8, muted: bool },
+    SetSpeed(u32),
+}
+
+@derive(Eq)
+pub struct Rating {
+    pub confirmed: bool
+    pub waiting: u64 = 0
+}
+
+@derive(Eq)
+pub struct Library {
+    pub tracks: Vec<Track> = []
+    pub by_id: Map<str, u32> = Map.new()
+    pub liked: Vec<u32> = []
+    pub kept: Vec<u32> = []
+    pub likes: Likes = .Local
+    pub edits: Map<str, bool> = Map.new()
+    pub unsaved: bool = false
+    pub ratings: Map<str, Rating> = Map.new()
+    pub playlists: Vec<Playlist> = []
+    pub shelves: Vec<Shelf> = []
+    pub moods: Vec<Mood> = []
+    pub mix: Mix = Mix {}
+    pub own: Vec<Card> = []
+    pub search_ids: Vec<u32> = []
+    pub found: Vec<Shelf> = []
+    pub rev: u64 = 0
+}
+
+@derive(Eq)
+pub struct PlayState {
+    pub track: Option<u32> = .None
+    pub status: PlayStatus = .Stopped
+    pub pos_ms: u64 = 0
+    pub dur_ms: u64 = 0
+    pub volume: u8 = 80
+    pub muted: bool = false
+    pub speed: u32 = 100
+    pub trouble: str = ""
+    pub take: u64 = 0
+    pub asked: bool = false
+    pub retried: bool = false
+    pub using_fallback: bool = false
+    pub air: Air = Air {}
+    pub air_wall_s: u64 = 0
+    pub air_from_ms: u64 = 0
+}
+
+@derive(Eq)
+pub struct State {
+    pub lib: Library = Library {}
+    pub queue: Queue = Queue {}
+    pub play: PlayState = PlayState {}
+    pub page: Page = .Home
+    pub drawer: Drawer = .Queue
+    pub side_compact: bool = false
+    pub side_w: u32 = 272
+    pub selected: u64 = 0
+    pub query: str = ""
+    pub search_editing: bool = false
+    pub searching: bool = false
+    pub finding: bool = false
+    pub search_failed: bool = false
+    pub home_loading: bool = false
+    pub mood: str = ""
+    pub palette: Option<Palette> = .None
+    pub lyrics: LyricsResult = LyricsResult {}
+    pub lyrics_loading: bool = false
+    pub stream_cache: Map<str, CachedStream> = Map.new()
+    pub files: Map<str, StreamInfo> = Map.new()
+    pub wall_s: u64 = 0
+    pub prefetch_id: str = ""
+    pub takes: u64 = 0
+    pub ahead: Option<Ahead> = .None
+    pub clips: Clips = Clips {}
+    pub tube: Tube = Tube {}
+    pub account: Account = .Off
+    pub plan: Plan = .Unknown
+    pub profile: Profile = Profile {}
+    pub channels: Vec<Channel> = []
+    pub channel: str = ""
+    pub toast: str = ""
+    pub stirs: u64 = 0
+    pub quit: bool = false
+    pub asks: Vec<Ask> = []
+    pub orders: Vec<Order> = []
+}
+
+priv fn Track.learn(mut known: Track, seen: Track) -> bool {
+    let before = known.clone()
+    if known.artist.is_empty() { known.artist = seen.artist.clone() }
+    if known.album.is_empty() { known.album = seen.album.clone() }
+    if known.cover_url.is_empty() { known.cover_url = seen.cover_url.clone() }
+    if known.duration_ms == 0 { known.duration_ms = seen.duration_ms }
+    known != before
+}
+
+pub fn Library.intern(mut lib: Library, move t: Track) -> u32 {
+    if lib.by_id.lookup(t.id) is .Some(existing) {
+        if lib.tracks[existing.to_u64()].learn(t) { lib.rev += 1 }
+        return existing
+    }
+    let idx = lib.tracks.len().to_u32()
+    let id = t.id.clone()
+    lib.tracks.push(move t)
+    lib.by_id.insert(move id, idx)
+    lib.rev += 1
+    idx
+}
+
+pub fn State.sound_speed(s: State) -> u32 { if s.tube.on { s.play.speed } else { 100 } }
+
+pub fn State.current_track(s: State) -> Option<view Track> from { s } {
+    let .Some(idx) = s.play.track else { return .None }
+    s.lib.tracks.get_view(idx.to_u64())
+}
+
+priv fn collect_home_ids(s: State) -> Vec<u32> {
+    let out: Vec<u32> = []
+    for sh in s.lib.shelves {
+        for id in sh.songs() { out.push(id) }
+    }
+    out
+}
+
+priv fn playlist_tracks(s: State, idx: u32) -> Vec<u32> {
+    if idx.to_u64() < s.lib.playlists.len() { s.lib.playlists[idx.to_u64()].tracks.clone() } else { [] }
+}
+
+priv fn playlist_name(s: State, idx: u32) -> str {
+    if idx.to_u64() < s.lib.playlists.len() { s.lib.playlists[idx.to_u64()].name.clone() } else { "Playlist" }
+}
+
+priv fn feed_tracks(s: State) -> Vec<u32> {
+    if s.page == .Home { collect_home_ids(s) } else { s.lib.mix.tracks.clone() }
+}
+
+priv fn feed_title(s: State) -> str {
+    if s.page == .Home { "Home" } else { s.lib.mix.card.title.clone() }
+}
+
+pub fn State.visible_tracks(s: State) -> Vec<u32> {
+    match s.page {
+        .Search => s.lib.search_ids.clone()
+        .Liked => s.lib.liked.clone()
+        .Saved => []
+        .Playlist { idx } => playlist_tracks(s, idx)
+        _ => feed_tracks(s)
+    }
+}
+
+priv fn search_title(query: str) -> str {
+    if query.is_empty() { "Search" } else { "Search: $query" }
+}
+
+pub fn State.page_title(s: State) -> str {
+    match s.page {
+        .Search => search_title(s.query)
+        .Liked => "Liked Songs"
+        .Saved => "Downloads"
+        .Playlist { idx } => playlist_name(s, idx)
+        _ => feed_title(s)
+    }
+}
+
+pub fn State.home_items(s: State) -> Vec<Item> {
+    let out: Vec<Item> = []
+    for sh in s.lib.shelves {
+        for item in sh.items { out.push(item.clone()) }
+    }
+    out
+}
+
+pub fn State.row_count(s: State) -> u64 {
+    if s.page == .Home { s.home_items().len() } else { s.visible_tracks().len() }
+}
+
+pub fn State.selected_item(s: State) -> Option<Item> {
+    if s.page == .Home {
+        let items = s.home_items()
+        return if s.selected < items.len() { .Some(items[s.selected].clone()) } else { .None }
+    }
+    let list = s.visible_tracks()
+    if s.selected < list.len() { .Some(.Song(list[s.selected])) } else { .None }
+}
+
+pub fn State.clamp_selection(mut s: State) {
+    let len = s.row_count()
+    if len == 0 {
+        s.selected = 0
+    } else if s.selected >= len {
+        s.selected = len - 1
+    }
+}
+
+pub fn State.progress_permille(s: State) -> u16 {
+    if s.play.dur_ms == 0 { return 0 }
+    let p = (s.play.pos_ms * 1000) / s.play.dur_ms
+    std.num.min(p, 1000u64).to_u16()
+}

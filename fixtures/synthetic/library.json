@@ -1,0 +1,146 @@
+{
+ "about": "Synthetic library response shapes, written by hand for tests. Not recorded from YouTube Music.",
+ "mixed": {
+  "contents": {
+   "singleColumnBrowseResultsRenderer": {
+    "tabs": [
+     {
+      "tabRenderer": {
+       "content": {
+        "sectionListRenderer": {
+         "contents": [
+          {
+           "gridRenderer": {
+            "items": [
+             {
+              "musicTwoRowItemRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "New playlist"
+                 }
+                ]
+               },
+               "navigationEndpoint": {
+                "createPlaylistEndpoint": {}
+               }
+              }
+             },
+             {
+              "musicRowViewModel": {
+               "id": "x1",
+               "title": "Renamed"
+              }
+             },
+             {
+              "musicTwoRowItemRenderer": {
+               "navigationEndpoint": {
+                "browseEndpoint": {
+                 "browseId": "VLPLa"
+                }
+               },
+               "title": {
+                "runs": [
+                 {
+                  "text": "Kept"
+                 }
+                ]
+               },
+               "subtitle": 4
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ },
+ "none": {
+  "contents": {
+   "singleColumnBrowseResultsRenderer": {
+    "tabs": [
+     {
+      "tabRenderer": {
+       "content": {
+        "sectionListRenderer": {
+         "contents": [
+          {
+           "gridRenderer": {
+            "items": [
+             {
+              "musicTwoRowItemRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "New playlist"
+                 }
+                ]
+               },
+               "navigationEndpoint": {
+                "createPlaylistEndpoint": {}
+               }
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ },
+ "renamed_rows": {
+  "contents": {
+   "singleColumnBrowseResultsRenderer": {
+    "tabs": [
+     {
+      "tabRenderer": {
+       "content": {
+        "sectionListRenderer": {
+         "contents": [
+          {
+           "gridRenderer": {
+            "items": [
+             {
+              "musicTwoRowItemRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "New playlist"
+                 }
+                ]
+               },
+               "navigationEndpoint": {
+                "createPlaylistEndpoint": {}
+               }
+              }
+             },
+             {
+              "musicRowViewModel": {
+               "id": "x1",
+               "title": "Renamed"
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

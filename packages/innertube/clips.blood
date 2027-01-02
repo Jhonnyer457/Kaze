@@ -1,0 +1,124 @@
+namespace innertube
+
+priv const VIDEOS: str = "EgWKAQIQAWoMEAMQBBAJEAoQBRAV"
+priv const MADE_BY_ARTIST: str = "MUSIC_VIDEO_TYPE_OMV"
+priv const MADE_BY_FANS: str = "MUSIC_VIDEO_TYPE_UGC"
+priv const NEAR_MS: u64 = 20_000
+priv const FAR_MS: u64 = 240_000
+priv const OTHER_TAKES: [str; 20] = ["live", "cover", "karaoke", "remix", "instrumental", "reaction", "slowed", "sped", "nightcore", "8d", "tutorial", "teaser", "rebassed", "dance", "vs", "mashup", "mash", "concert", "performance", "parody"]
+
+priv struct Clip { track: core.Track, official: bool, views: u64 }
+
+fn count_views(text: str) -> u64 {
+    let digits: u64 = 0
+    let scale: u64 = 100
+    let past = false
+    for i in 0..text.len() {
+        let b = text.byte(i)
+        if b == 0x2eu8 { past = true; continue }
+        if !std.text.is_ascii_digit(b) { return digits * scale * size_of(b) / 100 }
+        if scale == 1 { continue }
+        digits = digits * 10 + (b - 48u8).to_u64()
+        scale = if past { scale / 10 } else { scale }
+    }
+    digits * scale / 100
+}
+
+priv fn size_of(b: u8) -> u64 { if b == 0x42u8 { 1_000_000_000 } else if b == 0x4du8 { 1_000_000 } else if b == 0x4bu8 { 1_000 } else { 1 } }
+
+priv fn views_in(line: str) -> u64 {
+    for part in line.split("•") { if part.trim().ends_with(" views") { return count_views(part.trim()) } }
+    0
+}
+
+priv fn read_clip(el: std.json.Cursor) -> Option<Clip> {
+    let .Some(item) = opt_obj(el, "musicResponsiveListItemRenderer") else { return .None }
+    let .Some(track) = parse_responsive_item(item) else { return .None }
+    let .Some(ep) = play_endpoint(item, "overlay") else { return .None }
+    let kind = text_in(ep, "watchEndpoint.watchEndpointMusicSupportedConfigs.watchEndpointMusicConfig", "musicVideoType")
+    if kind != MADE_BY_ARTIST && kind != MADE_BY_FANS { return .None }
+    let views = if opt_obj(item, "flexColumns") is .Some(cols) { views_in(flex_col_text(cols, 1)) } else { 0 }
+    .Some(Clip { track, official: kind == MADE_BY_ARTIST, views })
+}
+
+priv fn is_letter(b: u8) -> bool { b >= 128u8 || std.text.is_ascii_alnum(b) }
+
+fn words_of(text: str) -> Vec<str> {
+    let low = std.text.lower(text).replace("'", "").replace("’", "").replace("\u{a0}", " ")
+    let out: Vec<str> = []
+    let from: u64 = 0
+    for i in 0..low.len() + 1 {
+        if i < low.len() && is_letter(low.byte(i)) { continue }
+        let word = low[from..i].clone()
+        if !word.is_empty() { out.push(word) }
+        from = i + 1
+    }
+    out
+}
+
+fn plain_title(title: str) -> str {
+    let cut = title.len()
+    for mark in [" (", " [", " - "] { cut = std.num.min(cut, title.split(mark)[0].len()) }
+    title[0..cut].clone()
+}
+
+priv fn times_in(words: Vec<str>, w: str) -> u64 {
+    let n: u64 = 0
+    for x in words { if x == w { n += 1 } }
+    n
+}
+
+priv fn has_all(words: Vec<str>, wanted: Vec<str>) -> bool {
+    for w in wanted { if times_in(words, w) < times_in(wanted, w) { return false } }
+    !wanted.is_empty()
+}
+
+priv fn is_other_take(clip: Vec<str>, song: Vec<str>) -> bool {
+    for w in OTHER_TAKES { if clip.contains(w) && !song.contains(w) { return true } }
+    false
+}
+
+priv fn first_artist(artist: str) -> str {
+    let out = artist.clone()
+    for mark in [",", " & ", " and ", " feat", " x "] { out = out.split(mark)[0].clone() }
+    out.trim()
+}
+
+priv fn length_gap(a: u64, b: u64) -> u64 { if a == 0 || b == 0 { 0 } else { std.num.max(a, b) - std.num.min(a, b) } }
+
+priv fn Clip.fits(c: Clip, song: core.Track) -> bool {
+    let title = words_of(c.track.title)
+    if !has_all(title, words_of(plain_title(song.title))) || is_other_take(title, words_of(song.title)) { return false }
+    let makers = title.clone()
+    for w in words_of(c.track.artist) { makers.push(w.clone()) }
+    let by = words_of(first_artist(song.artist))
+    let gap = length_gap(c.track.duration_ms, song.duration_ms)
+    has_all(makers, by) && gap <= if c.official { FAR_MS } else { NEAR_MS }
+}
+
+priv fn Clip.weight(c: Clip) -> u64 { c.views + 1 + if c.official { 1_000_000_000_000 } else { 0 } }
+
+priv fn choose_clip(clips: Vec<Clip>, song: core.Track) -> str {
+    let best = ""
+    let most: u64 = 0
+    for c in clips {
+        if c.track.id == song.id { return song.id.clone() }
+        if c.weight() > most && c.fits(song) {
+            most = c.weight()
+            best = c.track.id.clone()
+        }
+    }
+    best
+}
+
+pub fn parse_clip(raw: [u8], song: core.Track) -> Option<str> {
+    let .Some(clips) = parse_found(raw, read_clip) else { return .None }
+    .Some(choose_clip(clips, song))
+}
+
+pub fn find_clip(song: core.Track) -> str needs { http.Client } fails { Error } {
+    let query = "${first_artist(song.artist)} ${plain_title(song.title)}"
+    let raw = post_search(SearchBody { query, params: VIDEOS })?
+    let .Some(id) = parse_clip(raw.view_of(), song) else { fail change_in("the videos found") }
+    id
+}

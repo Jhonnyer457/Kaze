@@ -1,0 +1,158 @@
+namespace innertube
+
+priv fn sample(name: str) -> Vec<u8> needs { std.sys.Fs } { (try std.sys.Fs.read("fixtures/tube/$name.json")).ok() ?? [] }
+
+priv fn count(feed: TubeFeed, kind: core.VideoKind) -> u64 { [x.id.clone() for x in feed.items if x.kind == kind].len() }
+
+test "a search answer gives channels, videos and shorts and the way to more" {
+    provide { std.sys.Host } {
+        let feed = parse_tube_feed(sample("search").view_of()) ?? TubeFeed {}
+        assert count(feed, core.VideoKind.Channel) == 1 && count(feed, core.VideoKind.Video) == 6 && count(feed, core.VideoKind.Short) == 3
+        assert count(feed, core.VideoKind.List) == 0
+        assert feed.next == "sample-token"
+        let first = feed.items[0]
+        assert first.id.starts_with("UC") && first.face.starts_with("https://") && first.facts.contains("subscribers")
+    }
+}
+
+test "a live video says so and an ordinary one has a length" {
+    provide { std.sys.Host } {
+        let feed = parse_tube_feed(sample("search").view_of()) ?? TubeFeed {}
+        let live = feed.items[1]
+        assert live.live && live.length.is_empty() && live.facts.ends_with("watching")
+        let plain = feed.items[2]
+        assert !plain.live && plain.length.contains(":") && plain.facts.contains("views • ")
+        assert !plain.by.is_empty() && plain.by_id.starts_with("UC") && !plain.about.is_empty()
+    }
+}
+
+test "a channel page gives its face, its tabs and its videos" {
+    provide { std.sys.Host } {
+        let raw = sample("channel")
+        let head = parse_tube_head(raw.view_of(), "UCx")
+        assert head.name == "Harbor Films" && head.id == "UCx"
+        assert head.face.starts_with("https://") && head.banner.starts_with("https://")
+        assert head.facts.starts_with("@harborfilms • ") && head.facts.contains("subscribers")
+        assert [t.name.clone() for t in head.tabs] == ["Videos", "Shorts", "Live", "Playlists"]
+        let feed = parse_tube_feed(raw.view_of()) ?? TubeFeed {}
+        assert feed.items.len() == 9 && feed.next == "sample-token"
+        assert feed.items[0].by.is_empty() && feed.items[0].facts.contains(" views • ")
+    }
+}
+
+test "a watch page gives the video, its channel, what comes next and the comments" {
+    provide { std.sys.Host } {
+        let w = parse_tube_watch(sample("watch").view_of(), "abc") ?? TubeWatch {}
+        assert w.video.id == "abc" && !w.video.title.is_empty() && w.video.by == "Harbor Films"
+        assert w.video.by_id.starts_with("UC") && w.fans.ends_with("subscribers") && w.likes == "19M"
+        assert w.views.ends_with(" views") && w.when.ends_with(" ago") && w.video.about.contains("Chapters")
+        assert w.talk == "sample-token" && w.ahead.items.len() == 8 && w.ahead.next == "sample-token"
+        let next = w.ahead.items[0]
+        assert !next.by.is_empty() && next.by_id.starts_with("UC") && next.facts.contains(" views • ") && next.length.contains(":")
+    }
+}
+
+test "comments are read with their writers and the page after them" {
+    provide { std.sys.Host } {
+        let talk = parse_tube_talk(sample("talk").view_of()) ?? TubeTalk {}
+        assert talk.remarks.len() == 5 && talk.next == "sample-token"
+        assert talk.remarks[1].by == "@viewer2" && !talk.remarks[0].text.is_empty() && !talk.remarks[0].likes.is_empty()
+    }
+}
+
+test "a further page is read like a first one" {
+    provide { std.sys.Host } {
+        let feed = parse_tube_feed(sample("more").view_of()) ?? TubeFeed {}
+        assert feed.items.len() == 4 && feed.next == "sample-token"
+    }
+}
+
+test "an answer in another shape is refused" {
+    assert parse_tube_feed(std.bytes.of_str("{\"error\":{}}").view_of()) is .None
+    assert parse_tube_watch(std.bytes.of_str("{\"contents\":{}}").view_of(), "x") is .None
+    assert parse_tube_feed(std.bytes.of_str("<html>").view_of()) is .None
+}
+
+test "a proof for youtube differs from the one for music" {
+    let a = Account.from_cookie("SAPISID=abc; x=y")
+    assert a.proof(100) != a.proof_for(100, TUBE)
+    assert a.proof(100) == a.proof_for(100, ORIGIN)
+}
+
+test "a video of several channels is given to the first of them" {
+    let raw = r#"{"contents":{"twoColumnWatchNextResults":{"results":{"videoSecondaryInfoRenderer":{"owner":{"videoOwnerRenderer":{"navigationEndpoint":{"list":[{"listItemViewModel":{"title":{"content":"Harbor Films","run":{"browseEndpoint":{"browseId":"UCharbor"}}},"subtitle":{"content":"@harbor • 504K subscribers"}}},{"listItemViewModel":{"title":{"content":"Slow Kitchen"}}}]},"avatarStack":{"sources":[{"url":"https://yt3.ggpht.com/a"}]}}}}}}}}"#
+    let w = parse_tube_watch(std.bytes.of_str(raw).view_of(), "x") ?? TubeWatch {}
+    assert w.video.by == "Harbor Films" && w.video.by_id == "UCharbor" && w.fans == "504K subscribers" && w.video.face == "https://yt3.ggpht.com/a"
+}
+
+priv fn guide_of(name: str) -> TubeFeed needs { std.sys.Fs } { parse_tube_guide(sample(name).view_of()) ?? TubeFeed {} }
+
+test "a member's guide gives the subscriptions and the playlists, folded ones too" {
+    provide { std.sys.Host } {
+        let feed = guide_of("guide")
+        let channels = [x.title.clone() for x in feed.items if x.kind == .Channel]
+        assert channels.len() == 10 && channels[0] == "Harbor Films" && channels[9] == "Winter Bikes"
+        assert [x.id.clone() for x in feed.items if x.kind == .List] == ["WL", "LL", "PLsample01"]
+        for x in feed.items { assert x.kind == .List || x.face.starts_with("https://") }
+    }
+}
+
+test "a guest's guide gives nothing of an account" {
+    provide { std.sys.Host } {
+        assert parse_tube_guide(sample("guide_guest").view_of()) is .Some(_)
+        assert guide_of("guide_guest").items.is_empty()
+    }
+    assert parse_tube_guide(std.bytes.of_str("{\"error\":{}}").view_of()) is .None
+    assert parse_tube_guide(std.bytes.of_str("{\"items\":{}}").view_of()) is .None
+    assert parse_tube_guide(std.bytes.of_str("<html>").view_of()) is .None
+}
+
+test "the page of playlists is read in both of its shapes" {
+    provide { std.sys.Host } {
+        let feed = parse_tube_feed(sample("lists").view_of()) ?? TubeFeed {}
+        assert count(feed, core.VideoKind.List) == 6 && feed.items.len() == 6 && feed.next == "sample-token"
+        assert feed.items[2].title == "Rainy evenings" && feed.items[2].art == "samplevid02"
+        let old = feed.items[5]
+        assert old.id == "PLsample04" && old.title == "Long train rides" && old.by == "Night Trains" && old.facts == "41 videos"
+    }
+}
+
+test "the page of subscribed channels is read with their faces" {
+    provide { std.sys.Host } {
+        let feed = parse_tube_feed(sample("channels").view_of()) ?? TubeFeed {}
+        assert count(feed, core.VideoKind.Channel) == 4 && feed.next == "sample-token"
+        assert feed.items[0].id == "UCsample01" && feed.items[0].face.starts_with("https://yt3")
+    }
+}
+
+test "unknown entries are passed by and the known ones kept" {
+    let raw = r#"{"items":[{"newThingViewModel":{"id":4}},{"guideEntryRenderer":{"formattedTitle":7}},{"x":[{"guideEntryRenderer":{"navigationEndpoint":{"browseEndpoint":{"browseId":"VLPL9"}},"formattedTitle":{"runs":[{"text":"Kept"}]}}}]}]}"#
+    let feed = parse_tube_guide(std.bytes.of_str(raw).view_of()) ?? TubeFeed {}
+    assert feed.items.len() == 1 && feed.items[0].id == "PL9" && feed.items[0].title == "Kept"
+}
+
+test "ordinary videos carry their moving picture, live ones do not" {
+    provide { std.sys.Host } {
+        let page = parse_tube_feed(sample("channel").view_of()) ?? TubeFeed {}
+        for x in page.items { assert x.moving.is_empty() == (x.kind != .Video || x.live) }
+        let w = parse_tube_watch(sample("watch").view_of(), "abc") ?? TubeWatch {}
+        assert [x.id.clone() for x in w.ahead.items if x.moving.starts_with("https://i.ytimg.com/an_webp/")].len() == 3
+        let old = "{\"contents\":[{\"videoRenderer\":{\"videoId\":\"a\",\"title\":{\"simpleText\":\"A\"},\"richThumbnail\":{\"movingThumbnailRenderer\":{\"movingThumbnailDetails\":{\"thumbnails\":[{\"url\":\"https://i.ytimg.com/an_webp/a/m.webp?du=3000\\u0026rs=x\"}]}}}}}]}"
+        let found = parse_tube_feed(std.bytes.of_str(old).view_of()) ?? TubeFeed {}
+        assert found.items[0].moving == "https://i.ytimg.com/an_webp/a/m.webp?du=3000&rs=x"
+        let odd = parse_tube_feed(std.bytes.of_str(old.replace("i.ytimg.com", "elsewhere.example")).view_of()) ?? TubeFeed {}
+        assert odd.items[0].moving.is_empty()
+    }
+}
+
+test "a playlist's next page is found in its new shape, and not taken from the comments beside it" {
+    let raw = r#"{"contents":[{"continuationItemViewModel":{"trigger":"SHOWN","continuationCommand":{"innertubeCommand":{"clickTrackingParams":"x","continuationCommand":{"token":"page-two","request":"BROWSE"}}}}},{"continuationItemViewModel":{"continuationCommand":{"innertubeCommand":{"continuationCommand":{"token":"the-end"}}}}}],"panels":[{"continuationItemRenderer":{"continuationEndpoint":{"continuationCommand":{"token":"comments"}}}}]}"#
+    let feed = parse_tube_feed(std.bytes.of_str(raw).view_of()) ?? TubeFeed {}
+    assert feed.next == "page-two"
+}
+
+test "an answer without anything more ends a list, an error does not" {
+    let end = parse_tube_more(std.bytes.of_str(r#"{"responseContext":{},"trackingParams":"x"}"#).view_of()) ?? TubeFeed { next: "none" }
+    assert end.items.is_empty() && end.next.is_empty()
+    assert parse_tube_more(std.bytes.of_str(r#"{"responseContext":{},"error":{"code":400}}"#).view_of()) is .None
+}

@@ -1,0 +1,16 @@
+namespace innertube
+
+test "the Shorts answer gives each Short once, named or not, and the way to more" {
+    provide { std.sys.Host } {
+        let raw = (try std.sys.Fs.read("fixtures/tube/shorts.json")).ok() ?? []
+        let feed = parse_shorts(raw.view_of()) ?? TubeFeed {}
+        assert [x.id.clone() for x in feed.items] == ["short-one", "short-two"]
+        assert feed.items[0].kind == core.VideoKind.Short && feed.items[0].title == "Harbor at dawn"
+        assert feed.items[0].by == "Harbor Films" && feed.items[0].by_id == "UCharbor"
+        assert feed.items[1].title.is_empty() && feed.next == "sample-token"
+    }
+}
+
+test "an answer without entries is not taken for Shorts" {
+    assert parse_shorts(std.bytes.of_str("{\"responseContext\":{}}").view_of()) is .None
+}

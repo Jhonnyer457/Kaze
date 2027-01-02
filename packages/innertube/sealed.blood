@@ -1,0 +1,63 @@
+namespace innertube
+
+pub struct Sealed {
+    pub url: str = ""
+    pub signature: str = ""
+    pub field: str = ""
+    pub pace: str = ""
+    pub info: core.StreamInfo = core.StreamInfo {}
+}
+
+pub struct Offer {
+    pub plan: core.Plan = .Unknown
+    pub best: Option<Sealed> = .None
+}
+
+priv fn is_premium_format(itag: u64) -> bool { itag == 141 || itag == 774 }
+
+priv fn value_of(query: str, name: str) -> str {
+    let pairs = (try http.parse_query_pairs(query)).ok() ?? []
+    for (key, value) in pairs { if key == name { return value.clone() } }
+    ""
+}
+
+priv fn cut_url(url: str) -> (str, str) {
+    let .Some(at) = (try url.find("?")).ok() else { return (url.clone(), "") }
+    (url[0..at].clone(), url[at + 1..url.len()].clone())
+}
+
+pub fn Sealed.opened(s: Sealed, signature: str, pace: str) -> str {
+    let (place, query) = cut_url(s.url)
+    let parts = [if p.starts_with("n=") { "n=$pace" } else { p.clone() } for p in query.split("&")]
+    let url = "$place?${std.text.join(parts, "&")}&${s.field}="
+    std.url.encode_component(mut url, signature)
+    url
+}
+
+priv fn sealed_format(f: std.json.Cursor, expires_s: u64) -> Option<Sealed> {
+    if !is_premium_format(read_u64(f, "itag")) { return .None }
+    let cipher = read_str(f, "signatureCipher")
+    let url = value_of(cipher, "url")
+    let signature = value_of(cipher, "s")
+    if url.is_empty() || signature.is_empty() { return .None }
+    let (_, query) = cut_url(url)
+    let duration_ms = (try std.num.parse_u64(read_str(f, "approxDurationMs"))).ok() ?? 0
+    let info = core.StreamInfo { user_agent: WEB_UA, mime: read_str(f, "mimeType"), bitrate: read_u64(f, "bitrate"), duration_ms, expires_at_s: expires_s }
+    .Some(Sealed { url, signature, field: value_of(cipher, "sp"), pace: value_of(query, "n"), info })
+}
+
+pub fn parse_offer(raw: [u8]) -> Offer {
+    if is_signed_out(std.json.Cursor.new(raw)) { return Offer {} }
+    if is_on_air(raw) || about_flag(raw, "isPostLiveDvr") { return Offer { plan: .Premium } }
+    let .Some((cur, expires_s)) = player_formats(raw) else { return Offer {} }
+    let offer = Offer { plan: .Free }
+    let top: u64 = 0
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(f) {
+        let .Some(sealed) = sealed_format(f, expires_s) else { continue }
+        let score = score_format(sealed.info.mime, sealed.info.bitrate)
+        if score <= top { continue }
+        top = score
+        offer = Offer { plan: .Premium, best: .Some(move sealed) }
+    }
+    offer
+}

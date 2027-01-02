@@ -1,0 +1,40 @@
+namespace core
+
+fn is_channel_msg(msg: Msg) -> bool { msg is .ChannelsFound(_) | .OpenChannels | .SwitchChannel(_) }
+
+fn on_channel(mut s: State, move msg: Msg) {
+    match move msg {
+        .ChannelsFound(channels) => on_channels(mut s, move channels)
+        .SwitchChannel(channel) => switch_channel(mut s, channel)
+        _ => s.palette = .Some(Palette { found: s.channel_hits() })
+    }
+}
+
+priv fn on_channels(mut s: State, move channels: Vec<Channel>) {
+    if s.account == .Out { return }
+    s.channels = move channels
+    if s.channel.is_empty() { return }
+    let main = Channel {}
+    for c in s.channels {
+        if c.page_id == s.channel { return }
+        if c.page_id.is_empty() { main = c.clone() }
+    }
+    switch_channel(mut s, main)
+    s.toast = "That channel is gone. This is your main one"
+}
+
+priv fn switch_channel(mut s: State, channel: Channel) {
+    if s.account != .In || s.channel == channel.page_id { return }
+    forget_member(mut s)
+    s.clamp_selection()
+    s.channel = channel.page_id.clone()
+    s.profile = channel.who.clone()
+    s.asks.push(.EnterChannel { page_id: s.channel.clone() })
+}
+
+pub fn State.can_switch(s: State) -> bool { s.account == .In && s.channels.len() > 1 }
+
+fn State.channel_hits(s: State) -> Vec<Hit> {
+    if !s.can_switch() { return [] }
+    [Hit { label: "Switch to ${c.who.name}", note: c.who.handle.clone(), msg: .SwitchChannel(c.clone()) } for c in s.channels if c.page_id != s.channel]
+}

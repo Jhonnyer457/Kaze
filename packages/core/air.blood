@@ -1,0 +1,64 @@
+namespace core
+
+priv const HOLD_MS: u64 = 5_000
+priv const LATE_MS: u64 = 25_000
+priv const RAN_MS: u64 = 10_000
+
+@derive(Copy, Eq, std.Json)
+pub struct Air {
+    pub at_ms: u64 = 0
+    pub step_ms: u64 = 0
+    pub back_ms: u64 = 0
+    pub over: bool = false
+}
+
+pub fn Air.on(a: Air) -> bool { a.step_ms > 0 && !a.over }
+
+pub fn Air.start_ms(a: Air) -> u64 {
+    let hold = std.num.max(a.step_ms, HOLD_MS)
+    if a.at_ms > hold { a.at_ms - hold } else { 0 }
+}
+
+pub fn State.on_air(s: State) -> bool { s.play.air.on() }
+
+pub fn State.air_edge(s: State) -> u64 {
+    s.play.air.start_ms() + (std.num.max(s.wall_s, s.play.air_wall_s) - s.play.air_wall_s) * 1000
+}
+
+pub fn State.span(s: State) -> (u64, u64) {
+    if !s.on_air() { return (0, s.play.dur_ms) }
+    let edge = s.air_edge()
+    let first = std.num.min(s.play.air.step_ms, edge)
+    (std.num.max(edge - std.num.min(s.play.air.back_ms, edge), first), edge)
+}
+
+pub fn State.behind_ms(s: State) -> u64 { std.num.max(s.air_edge(), s.play.pos_ms) - s.play.pos_ms }
+
+pub fn State.is_behind(s: State) -> bool { s.on_air() && s.play.pos_ms > 0 && s.behind_ms() > LATE_MS }
+
+fn State.place_for(s: State, ms: u64) -> u64 {
+    let (from, to) = s.span()
+    if to == 0 { return ms }
+    std.num.clamp(ms, from, to)
+}
+
+priv fn State.has_run(s: State) -> bool { s.play.pos_ms >= s.play.air_from_ms + RAN_MS }
+
+fn go_on_air(mut s: State, air: Air) {
+    s.play.air = air
+    s.play.air_wall_s = s.wall_s
+    if !air.on() { return }
+    let (from, to) = s.span()
+    if s.play.pos_ms <= from || s.play.pos_ms > to { s.play.pos_ms = to }
+    s.play.dur_ms = 0
+    s.play.air_from_ms = s.play.pos_ms
+}
+
+fn lose_air(mut s: State) { if s.on_air() && !s.has_run() { s.play.pos_ms = 0 } }
+
+fn note_air(mut s: State) { if s.on_air() && s.has_run() { s.play.retried = false } }
+
+fn leave_air(mut s: State) {
+    s.play.air = Air {}
+    s.toast = "The live stream has ended"
+}

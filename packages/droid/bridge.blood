@@ -1,0 +1,32 @@
+namespace droid
+
+@derive(std.Json)
+priv struct Trouble { trouble: str }
+
+priv fn say(why: str) -> str { std.json.encode(Trouble { trouble: why.clone() }) }
+
+pub fn reply(raw: str) -> str needs { http.Client, innertube.SixLine, std.tasks.Tasks, std.sys.Clock, std.sys.Process } {
+    let .Some(ask) = (try std.json.decode<Ask>(raw)).ok() else { return say("The app asked for something unreadable") }
+    match try answer(ask) {
+        .Ok(data) => "{\"data\":$data}"
+        .Err(e) => say(e.message())
+    }
+}
+
+@export("bt_ask")
+pub fn bt_ask(input: [u8], mut out: [u8]) -> u32 {
+    let dns_key = std.crypto.SipKey.from_bytes([0x62u8, 0x6c, 0x6f, 0x6f, 0x64, 0x79, 0x74, 0x32, 0x30, 0x32, 0x36, 0x64, 0x72, 0x6f, 0x69, 0x64])
+    provide { std.sys.Host, std.tasks.PoolTasks, http.DnsLookup, std.os.Libc, tls.Unaudited, innertube.JscUnlock, innertube.SixLine.Live } {
+        provide { http.HostLookup.CachedWithKey(dns_key, 300_000_000_000u64) } {
+            provide { http.Client.Live } {
+                provide { http.Client.Decompress(8 * 1024 * 1024) } { copy_out(reply(std.text.from_utf8_lossy(input)), mut out) }
+            }
+        }
+    }
+}
+
+priv fn copy_out(text: str, mut out: [u8]) -> u32 {
+    let bytes: [u8] = text
+    if bytes.len <= out.len { for i in 0..bytes.len { out[i] = bytes[i] } }
+    bytes.len.to_u32()
+}

@@ -1,0 +1,140 @@
+namespace core
+
+const TUBE_ALBUM: str = "YouTube video"
+
+@derive(Copy, Eq, Show, Hash, std.Json)
+pub enum VideoKind { Video, Short, Channel, List }
+
+@derive(Eq, std.Json)
+pub struct Video {
+    pub id: str = ""
+    pub kind: VideoKind = .Video
+    pub title: str = ""
+    pub by: str = ""
+    pub by_id: str = ""
+    pub face: str = ""
+    pub facts: str = ""
+    pub length: str = ""
+    pub about: str = ""
+    pub art: str = ""
+    pub moving: str = ""
+    pub live: bool = false
+}
+
+@derive(Eq)
+pub struct Session {
+    pub queue: Queue = Queue {}
+    pub track: Option<u32> = .None
+    pub pos_ms: u64 = 0
+    pub dur_ms: u64 = 0
+}
+
+@derive(Eq)
+pub struct Tube {
+    pub on: bool = false
+    pub kept: Session = Session {}
+}
+
+pub fn still_of(id: str) -> str {
+    if id.starts_with("/") { return id.clone() }
+    if id.is_empty() { "" } else { "https://i.ytimg.com/vi/$id/hq720.jpg" }
+}
+
+pub fn Video.still(x: Video) -> str { still_of(if x.art.is_empty() { x.id } else { x.art }) }
+
+pub fn Video.track(x: Video) -> Track {
+    Track { id: x.id.clone(), title: x.title.clone(), artist: x.by.clone(), album: TUBE_ALBUM, duration_ms: parse_duration_ms(x.length), cover_url: x.still() }
+}
+
+fn is_tube_msg(msg: Msg) -> bool { msg is .PlayVideo(_) | .VideosAhead { .. } | .TradeSides | .Rest }
+
+fn on_tube(mut s: State, move msg: Msg) {
+    match move msg {
+        .PlayVideo(video) => play_video(mut s, video)
+        .VideosAhead { id, videos } => line_up(mut s, id, videos)
+        .Rest => rest(mut s)
+        _ => trade_sides(mut s)
+    }
+}
+
+priv fn State.session(s: State) -> Session {
+    Session { queue: s.queue.clone(), track: s.play.track, pos_ms: if s.on_air() { 0 } else { s.play.pos_ms }, dur_ms: s.play.dur_ms }
+}
+
+pub fn State.song_session(s: State) -> Session { if s.tube.on { s.tube.kept.clone() } else { s.session() } }
+
+pub fn State.tube_session(s: State) -> Session { if s.tube.on { s.session() } else { s.tube.kept.clone() } }
+
+pub fn State.tube_id(s: State) -> str {
+    let .Some(idx) = s.tube_session().track else { return "" }
+    if s.lib.tracks.get_view(idx.to_u64()) is .Some(t) { t.id.clone() } else { "" }
+}
+
+priv fn trade_sides(mut s: State) {
+    let resting = s.session()
+    let Session { queue, track, pos_ms, dur_ms } = std.mem.replace(mut s.tube.kept, resting)
+    s.tube.on = !s.tube.on
+    begin_take(mut s)
+    s.queue = move queue
+    s.play.track = track
+    s.play.pos_ms = pos_ms
+    s.play.dur_ms = dur_ms
+    s.play.air = Air {}
+    s.play.status = .Stopped
+    s.play.asked = false
+    s.play.retried = false
+    s.play.trouble = ""
+    drop_stream(mut s)
+    s.orders.push(.Stop)
+    if s.play.speed != 100 { s.orders.push(.SetSpeed(s.sound_speed())) }
+}
+
+priv fn rest(mut s: State) {
+    if s.play.status == .Playing { return toggle_play(mut s) }
+    if s.play.status != .Loading { return }
+    begin_take(mut s)
+    s.play.asked = false
+    s.play.status = .Stopped
+    drop_stream(mut s)
+    s.orders.push(.Stop)
+}
+
+priv fn keep_video(mut s: State, video: Video) -> u32 {
+    let t = video.track()
+    if s.lib.by_id.contains(t.id) { t.album = "" }
+    s.lib.intern(move t)
+}
+
+priv fn play_video(mut s: State, video: Video) {
+    if !s.tube.on { trade_sides(mut s) }
+    let idx = keep_video(mut s, video)
+    s.queue.cut_after()
+    s.queue.add_last(idx)
+    s.queue.cursor = s.queue.order.len() - 1
+    s.queue.active = true
+    request_track_play(mut s, idx)
+}
+
+priv fn line_up(mut s: State, id: str, videos: Vec<Video>) {
+    if !s.tube.on || s.now_id() != id { return }
+    s.queue.cut_after()
+    let seen = s.queue.played()
+    for video in videos {
+        let idx = keep_video(mut s, video)
+        if !seen.contains(idx) { s.queue.add_last(idx) }
+    }
+    prefetch_upcoming(mut s)
+}
+
+priv fn Queue.cut_after(mut q: Queue) {
+    q.up_next = []
+    q.radio = 0
+    if q.active { q.order = q.order.slice(0, std.num.min(q.cursor + 1, q.order.len())) } else { q.order = [] }
+}
+
+priv fn Queue.add_last(mut q: Queue, idx: u32) {
+    q.order.push(q.items.len())
+    q.items.push(idx)
+}
+
+priv fn Queue.played(q: Queue) -> Vec<u32> { [q.items[at] for at in q.order] }

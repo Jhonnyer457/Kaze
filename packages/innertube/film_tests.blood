@@ -1,0 +1,154 @@
+namespace innertube
+
+priv fn format(itag: u64, mime: str, w: u64, h: u64, fps: u64) -> str {
+    let codec = mime.replace("'", "\\\"")
+    "{\"itag\":$itag,\"url\":\"https://x.invalid/$itag?clen=9000\",\"mimeType\":\"$codec\",\"bitrate\":128000,\"width\":$w,\"height\":$h,\"fps\":$fps,\"approxDurationMs\":\"20000\"}"
+}
+
+priv fn film_answer(formats: Vec<str>) -> Vec<u8> {
+    let list = std.text.join(formats, ",")
+    std.slice.to_vec(std.bytes.of_str("{\"playabilityStatus\":{\"status\":\"OK\"},\"streamingData\":{\"expiresInSeconds\":\"21540\",\"adaptiveFormats\":[$list]}}").view_of())
+}
+
+priv fn usual() -> Vec<u8> {
+    film_answer([
+        format(315, "video/webm; codecs='vp9'", 3840, 2160, 60),
+        format(337, "video/webm; codecs='vp9.2'", 3840, 2160, 60),
+        format(303, "video/webm; codecs='vp9'", 1920, 1080, 60),
+        format(299, "video/mp4; codecs='avc1.64002a'", 1920, 1080, 60),
+        format(137, "video/mp4; codecs='avc1.640028'", 1920, 1080, 30),
+        format(399, "video/mp4; codecs='av01.0.09M.08'", 1920, 1080, 60),
+        format(251, "audio/webm; codecs='opus'", 0, 0, 0),
+    ])
+}
+
+priv fn film_picked(raw: Vec<u8>, tallest: u64) -> str {
+    let .Some(film) = parse_film(raw.view_of(), "ua", tallest) else { return "none" }
+    film.picture.url.split("invalid/")[1].split("?")[0].clone()
+}
+
+test "a film takes the tallest plain picture within the limit and prefers h264 at the same size" {
+    assert film_picked(usual(), 1080) == "299"
+    assert film_picked(usual(), 2160) == "315"
+    assert film_picked(usual(), 720) == "none"
+}
+
+test "a film lists every height that can be played, tallest first and once each" {
+    let .Some(film) = parse_film(usual().view_of(), "ua", 1080) else { assert false; return }
+    assert film.heights == [2160, 1080]
+    let mixed = film_answer([
+        format(1, "video/mp4; codecs='avc1.1'", 640, 360, 30), format(2, "video/mp4; codecs='av01.0'", 2560, 1440, 30),
+        format(3, "video/webm; codecs='vp9'", 1280, 720, 30), format(4, "video/mp4; codecs='avc1.1'", 1280, 720, 30),
+    ])
+    assert offered_heights(mixed.view_of()) == [720, 360] && offered_heights(film_answer([]).view_of()).is_empty()
+}
+
+test "a height that is not there gives the nearest below, or the smallest there is" {
+    let raw = film_answer([format(1, "video/mp4; codecs='avc1.1'", 1920, 1080, 30), format(2, "video/mp4; codecs='avc1.1'", 640, 360, 30)])
+    assert (try read_film(raw.view_of(), 720)) is .Ok(film) && film.height == 360
+    assert (try read_film(raw.view_of(), 144)) is .Ok(film) && film.height == 360
+}
+
+test "a film carries the sound beside the picture" {
+    let .Some(film) = parse_film(usual().view_of(), "ua", 1080) else { assert false; return }
+    assert film.sound.url.contains("/251?")
+    assert film.width == 1920 && film.height == 1080 && film.fps == 60
+    assert film.picture.duration_ms == 20_000
+}
+
+test "a film without sound still plays and hdr or av1 alone is refused" {
+    let mute = film_answer([format(136, "video/mp4; codecs='avc1.4d401f'", 1280, 720, 30)])
+    let .Some(film) = parse_film(mute.view_of(), "ua", 1080) else { assert false; return }
+    assert film.sound.url.is_empty()
+    assert film_picked(film_answer([format(337, "video/webm; codecs='vp9.2'", 1280, 720, 60), format(399, "video/mp4; codecs='av01.0'", 1280, 720, 60)]), 1080) == "none"
+}
+
+test "a portrait film is measured by its short side" {
+    let raw = film_answer([format(1, "video/mp4; codecs='avc1.1'", 1080, 1920, 30), format(2, "video/mp4; codecs='avc1.1'", 720, 1280, 30)])
+    assert film_picked(raw, 1080) == "1"
+}
+
+test "attempts are spaced wider each time and the first goes out at once" {
+    assert [breath_ms(n) for n in 0u64..4] == [0u64, 250, 500, 1_000]
+}
+
+priv fn live_answer(on: str) -> Vec<u8> {
+    let one = format(136, "video/mp4; codecs='avc1.4d401f'", 1280, 720, 30)
+    std.slice.to_vec(std.bytes.of_str("{\"playabilityStatus\":{\"status\":\"OK\"},\"videoDetails\":{\"isLive\":$on},\"streamingData\":{\"adaptiveFormats\":[$one],\"hlsManifestUrl\":\"https://x.invalid/list.m3u8\"}}").view_of())
+}
+
+test "a film names its live list only while it is on air" {
+    let .Some(now) = parse_film(live_answer("true").view_of(), "ua", 1080) else { assert false; return }
+    let .Some(past) = parse_film(live_answer("false").view_of(), "ua", 1080) else { assert false; return }
+    let .Some(plain) = parse_film(usual().view_of(), "ua", 1080) else { assert false; return }
+    assert now.live == "https://x.invalid/list.m3u8" && now.heights == [720]
+    assert past.live.is_empty() && plain.live.is_empty()
+}
+
+priv fn air_format(itag: u64, mime: str) -> str {
+    let tail = "\"targetDurationSec\":5,\"maxDvrDurationSec\":43200"
+    "{\"itag\":$itag,\"url\":\"https://x.invalid/$itag\",\"mimeType\":\"$mime\",\"width\":1920,\"height\":1080,\"fps\":30,\"bitrate\":${itag * 1000},$tail}"
+}
+
+priv fn on_air_answer(on: str, winds: str) -> Vec<u8> {
+    let picture = "${air_format(137, "video/mp4; codecs=\\\"avc1.640028\\\"")},${air_format(248, "video/webm; codecs=\\\"vp9\\\"")}"
+    let sound = "${air_format(140, "audio/mp4; codecs=\\\"mp4a.40.2\\\"")},${air_format(251, "audio/webm; codecs=\\\"opus\\\"")}"
+    std.slice.to_vec(std.bytes.of_str("{\"playabilityStatus\":{\"status\":\"OK\"},\"videoDetails\":{\"isLive\":$on,\"isLiveDvrEnabled\":$winds},\"streamingData\":{\"expiresInSeconds\":\"21540\",\"adaptiveFormats\":[$picture,$sound]}}").view_of())
+}
+
+test "a live film takes the picture and sound that come in whole pieces" {
+    let .Some(film) = parse_film(on_air_answer("true", "true").view_of(), "ua", 1080) else { assert false; return }
+    assert film.is_live() && film.picture.url == "https://x.invalid/137" && film.sound.url == "https://x.invalid/140"
+    assert film.picture.air == core.Air { at_ms: 0, step_ms: 5_000, back_ms: 43_200_000 }
+    let .Some(still) = parse_film(on_air_answer("true", "false").view_of(), "ua", 1080) else { assert false; return }
+    assert still.picture.air.on() && still.picture.air.back_ms == 0
+}
+
+test "a live address carries where its newest piece is" {
+    let info = core.StreamInfo { url: "https://x.invalid/a?b=1", air: core.Air { step_ms: 5_000, back_ms: 60_000 } }
+    let on = tuned(info, 7_255, 36_279_800)
+    assert on.url == "https://x.invalid/a?b=1#air=7255,36279800,5000" && on.air.at_ms == 36_279_800 && on.air.back_ms == 60_000
+}
+
+priv fn ended_answer(size: str) -> Vec<u8> {
+    let one = "{\"targetDurationSec\":5,\"itag\":137,\"url\":\"https://x.invalid/a?b=1$size\",\"mimeType\":\"video/mp4; codecs=\\\"avc1.640028\\\"\",\"width\":1920,\"height\":1080,\"fps\":30,\"bitrate\":137000}"
+    std.slice.to_vec(std.bytes.of_str("{\"playabilityStatus\":{\"status\":\"OK\"},\"videoDetails\":{\"isPostLiveDvr\":true},\"streamingData\":{\"adaptiveFormats\":[$one],\"hlsManifestUrl\":\"https://x.invalid/list.m3u8\"}}").view_of())
+}
+
+test "a stream that has just ended is told apart until it is a whole file" {
+    let .Some(film) = parse_film(ended_answer("").view_of(), "ua", 1080) else { assert false; return }
+    let .Some(whole) = parse_film(ended_answer("&clen=900").view_of(), "ua", 1080) else { assert false; return }
+    let .Some(now) = parse_film(on_air_answer("true", "true").view_of(), "ua", 1080) else { assert false; return }
+    assert film.ended && !film.is_live() && !whole.ended && !now.ended
+    assert film.picture.air == core.Air { step_ms: 5_000, over: true } && whole.picture.air == core.Air {}
+}
+
+priv fn head_reply(piece: str, at_ms: str) -> http.StubReply {
+    let headers = http.ClientHeaders.new()
+    let _ = try headers.append("X-Head-Seqnum", piece)
+    let _ = try headers.append("X-Head-Time-Millis", at_ms)
+    .Ok { status: 206, headers }
+}
+
+test "tuning in asks twice and refuses an answer that names no newest piece" {
+    let info = core.StreamInfo { url: "https://x.invalid/a?b=1", air: core.Air { step_ms: 5_000 } }
+    provide { http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.set_default_reply(.Some(head_reply("7255", "36279800")))
+        assert (tune_in(info)?).air.at_ms == 36_279_800 && http.ClientStubCtrl.request_count() == 2
+        http.ClientStubCtrl.set_default_reply(.Some(.Ok { status: 403 }))
+        assert (try tune_in(info)) is .Err(_)
+        assert (tune_in(core.StreamInfo { url: "https://x.invalid/plain" })?).url == "https://x.invalid/plain" && http.ClientStubCtrl.request_count() == 3
+    }
+}
+
+test "an ended stream is asked about by its first piece and gets its length and last piece" {
+    let info = core.StreamInfo { url: "https://x.invalid/a?b=1", air: core.Air { step_ms: 5_000, over: true } }
+    provide { http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.set_default_reply(.Some(head_reply("6406", "32065133")))
+        let found = tune_in(info)?
+        assert found.url == "https://x.invalid/a?b=1#air=6406,32065133,5005,1" && found.duration_ms == 32_070_138
+        assert !found.air.on() && http.ClientStubCtrl.request_count() == 1
+        http.ClientStubCtrl.set_default_reply(.Some(.Ok { status: 403 }))
+        assert (try tune_in(info)) is .Err(_)
+    }
+}

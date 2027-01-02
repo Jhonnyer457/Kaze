@@ -1,0 +1,48 @@
+namespace core
+
+priv const PREPARE_MS: u64 = 30_000
+
+@derive(Eq)
+pub struct Ahead {
+    pub take: u64
+    pub track: u32
+    pub info: StreamInfo
+}
+
+fn begin_take(mut s: State) {
+    s.takes += 1
+    s.play.take = s.takes
+    s.ahead = .None
+}
+
+priv fn State.near_end(s: State) -> bool {
+    let sounding = s.play.status == .Playing || s.play.status == .Paused
+    sounding && s.play.dur_ms > 0 && s.play.pos_ms + PREPARE_MS >= s.play.dur_ms
+}
+
+priv fn State.follower(s: State) -> Option<(u32, StreamInfo)> {
+    if !s.near_end() { return .None }
+    let .Some(idx) = s.queue.peek() else { return .None }
+    let .Some(t) = s.lib.tracks.get_view(idx.to_u64()) else { return .None }
+    let .Some(info) = s.fresh_link(s.sound_of(t.id)) else { return .None }
+    if info.air.on() { .None } else { .Some((idx, info)) }
+}
+
+pub fn prepare_ahead(mut s: State) {
+    if s.follower() is .Some((track, info)) {
+        if s.ahead is .Some(a) && a.track == track && a.info.url == info.url { return }
+        s.takes += 1
+        s.orders.push(.Prepare { take: s.takes, url: info.url.clone(), user_agent: info.user_agent.clone() })
+        s.ahead = .Some(Ahead { take: s.takes, track, info })
+    } else if s.ahead is .Some(_) {
+        s.ahead = .None
+        s.orders.push(.Unprepare)
+    }
+}
+
+fn take_ahead(mut s: State, take: u64) -> Option<Ahead> {
+    let .Some(a) = std.mem.replace(mut s.ahead, .None) else { return .None }
+    if a.take != take || s.queue.peek() != .Some(a.track) { return .None }
+    let _ = s.queue.advance(false)
+    .Some(move a)
+}

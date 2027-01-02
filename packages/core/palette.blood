@@ -1,0 +1,118 @@
+namespace core
+
+@derive(Eq)
+pub struct Hit {
+    pub label: str = ""
+    pub note: str = ""
+    pub keys: str = ""
+    pub msg: Msg = .CloseOverlay
+}
+
+@derive(Eq)
+pub struct Palette {
+    pub text: str = ""
+    pub at: u64 = 0
+    pub found: Vec<Hit> = []
+}
+
+priv fn word_score(hay: str, word: str) -> u64 {
+    let at = (try hay.find(word)).ok() ?? return 0
+    if at == 0 { return 4 }
+    if hay.byte(at - 1) == ' ' { return 3 }
+    1
+}
+
+pub fn fuzzy_score(text: str, words: Vec<str>) -> u64 {
+    if words.is_empty() { return 1 }
+    let hay = std.text.lower(text)
+    let sum: u64 = 0
+    for w in words {
+        let s = word_score(hay, w)
+        if s == 0 { return 0 }
+        sum += s
+    }
+    sum
+}
+
+priv fn base_commands(s: State) -> Vec<Hit> {
+    let play_lbl = if s.play.status == .Playing { "Pause" } else { "Play" }
+    let shuf_lbl = if s.queue.shuffle { "Shuffle off" } else { "Shuffle on" }
+    [
+        Hit { label: play_lbl, keys: "Space", msg: .TogglePlay },
+        Hit { label: "Next track", keys: "n", msg: .Next },
+        Hit { label: "Previous track", keys: "p", msg: .Prev },
+        Hit { label: shuf_lbl, keys: "s", msg: .ToggleShuffle },
+        Hit { label: "Cycle repeat", keys: "r", msg: .CycleRepeat },
+        Hit { label: "Like current track", keys: "f", msg: .ToggleLikeNow },
+        Hit { label: "Now playing", keys: "P", msg: .ToggleDrawer(.Now) },
+        Hit { label: "Queue drawer", keys: "Q", msg: .ToggleDrawer(.Queue) },
+        Hit { label: "Lyrics drawer", keys: "L", msg: .ToggleDrawer(.Lyrics) },
+        Hit { label: "Home", keys: "1", msg: .Go(.Home) },
+        Hit { label: "Search YouTube Music", keys: "/", msg: .OpenSearch },
+        Hit { label: "Liked Songs", keys: "3", msg: .Go(.Liked) },
+        Hit { label: "Toggle sidebar", keys: "b", msg: .ToggleSidebar },
+        Hit { label: "Mute / unmute", keys: "m", msg: .ToggleMute },
+        Hit { label: "Quit", keys: "q", msg: .Quit },
+    ]
+}
+
+priv fn add_command_hits(s: State, words: Vec<str>, mut best: Vec<(u64, Hit)>) {
+    let cmds = base_commands(s)
+    for h in move cmds {
+        let k = fuzzy_score(h.label, words)
+        if k > 0 { best.push((k * 10 + 2, move h)) }
+    }
+}
+
+priv fn add_channel_hits(s: State, words: Vec<str>, mut best: Vec<(u64, Hit)>) {
+    for h in s.channel_hits() {
+        let k = fuzzy_score(h.label, words)
+        if k > 0 { best.push((k * 10 + 1, h.clone())) }
+    }
+}
+
+priv fn add_playlist_hits(s: State, words: Vec<str>, mut best: Vec<(u64, Hit)>) {
+    for i in 0..s.lib.playlists.len() {
+        let pl = s.lib.playlists[i]
+        let k = fuzzy_score(pl.name, words)
+        if k > 0 {
+            best.push((k * 10 + 1, Hit { label: pl.name.clone(), note: "Playlist", msg: .Go(.Playlist { idx: i.to_u32() }) }))
+        }
+    }
+}
+
+priv fn add_track_hits(s: State, words: Vec<str>, mut best: Vec<(u64, Hit)>) {
+    let added: u64 = 0
+    for i in 0..s.lib.tracks.len() {
+        let t = s.lib.tracks[i]
+        let k = if t.album == TUBE_ALBUM { 0 } else { fuzzy_score(t.title, words) }
+        if k > 0 {
+            best.push((k * 10, Hit { label: t.title.clone(), note: t.artist.clone(), msg: .PlayTrack(i.to_u32()) }))
+            added += 1
+            if added >= 30 { break }
+        }
+    }
+}
+
+priv fn take_top_hits(move best: Vec<(u64, Hit)>, trimmed: str) -> Vec<Hit> {
+    let found: Vec<Hit> = []
+    for (_, h) in move best {
+        if found.len() >= 25 { break }
+        found.push(move h)
+    }
+    if !trimmed.is_empty() {
+        found.push(Hit { label: "Search YouTube Music for \"$trimmed\"", msg: .SubmitSearch(trimmed.clone()) })
+    }
+    found
+}
+
+pub fn build_palette(s: State, text: str) -> Palette {
+    let words = [std.text.lower(w) for w in text.split(" ") if !w.is_empty()]
+    let best: Vec<(u64, Hit)> = []
+    add_command_hits(s, words, mut best)
+    add_channel_hits(s, words, mut best)
+    add_playlist_hits(s, words, mut best)
+    if text.trim().len() >= 2 { add_track_hits(s, words, mut best) }
+    if !words.is_empty() { best.sort_by { a, b => b.0.cmp(a.0) } }
+    Palette { text: text.clone(), at: 0, found: take_top_hits(move best, text.trim()) }
+}

@@ -1,0 +1,141 @@
+namespace innertube
+
+priv const PLAYER_LIMIT: u64 = 8 * 1024 * 1024
+priv const STRIKES_OUT: u64 = 3
+priv const UNLOCK_BUF: i32 = 4096
+
+pub shareable extern service JscUnlock {
+    fn unlock(script: std.ffi.CStr, sig: std.ffi.CStr, pace: std.ffi.CStr, @ptr mut buf: [u8], cap: i32) -> i32 = "bym_jsc_unlock"
+}
+
+pub struct Lock {
+    pub helper: str = ""
+    pub dir: str = ""
+    pub patient: bool = false
+    script: str = ""
+    stamp: u64 = 0
+    strikes: u64 = 0
+}
+
+priv fn after(text: str, mark: str) -> str {
+    let .Some(at) = (try text.find(mark)).ok() else { return "" }
+    text[at + mark.len()..text.len()].clone()
+}
+
+priv fn leading(text: str, fits: |u8| -> bool) -> str {
+    let end: u64 = 0
+    while end < text.len() && fits(text.byte(end)) { end += 1 }
+    text[0..end].clone()
+}
+
+priv fn is_digit(b: u8) -> bool { b >= '0' && b <= '9' }
+
+priv fn is_hex(b: u8) -> bool { is_digit(b) || (b >= 'a' && b <= 'f') }
+
+pub fn player_id(page: str) -> str { leading(after(page, "player\\/"), is_hex) }
+
+pub fn player_stamp(script: str) -> u64 {
+    (try std.num.parse_u64(leading(after(script, "signatureTimestamp:"), is_digit))).ok() ?? 0
+}
+
+priv fn fetch_page(url: str) -> Option<Vec<u8>> needs { http.Client } {
+    let .Some(req) = (try http.ClientRequest.get(url).with_header("User-Agent", WEB_UA)).ok() else { return .None }
+    let ask = req.with_timeout(http.ClientTimeout { total_ms: 30_000 }).with_max_response_bytes(PLAYER_LIMIT)
+    let .Some(resp) = (try http.Client.execute(ask)).ok() else { return .None }
+    if resp.status == 200 { .Some(resp.body) } else { .None }
+}
+
+priv fn Lock.names(l: Lock) -> Vec<str> needs { std.sys.Fs } {
+    let found = (try std.sys.Fs.list(l.dir)).ok() ?? []
+    [e.name.clone() for e in found]
+}
+
+priv fn Lock.recall(mut l: Lock) -> bool needs { std.sys.Fs } {
+    l.script = ""
+    for name in l.names() {
+        if !name.ends_with(".js") { continue }
+        l.stamp = (try std.num.parse_u64(leading(after(name, "."), is_digit))).ok() ?? 0
+        l.script = "${l.dir}/$name"
+    }
+    l.stamp > 0 && !l.script.is_empty()
+}
+
+priv fn Lock.drop_old(l: Lock, id: str) needs { std.sys.Fs } {
+    for name in l.names() {
+        if !name.starts_with("$id.") { let _ = (try std.sys.Fs.remove("${l.dir}/$name")).ok() }
+    }
+}
+
+priv fn Lock.ask(l: Lock, move args: Vec<str>) -> Option<str> needs { std.sys.Process } {
+    let cmd = std.sys.command(l.helper)
+    cmd.args = move args
+    let .Some(out) = (try std.sys.Process.run(cmd)).ok() else { return .None }
+    if out.status is .Code { code: 0 } { .Some(out.stdout.clone()) } else { .None }
+}
+
+priv fn Lock.prepare(mut l: Lock, id: str) -> bool needs { http.Client, std.sys.Fs, std.sys.Process } {
+    let .Some(player) = fetch_page("https://www.youtube.com/s/player/$id/player_ias.vflset/en_US/base.js") else { return false }
+    let stamp = player_stamp(std.text.from_utf8_lossy(player.view_of()))
+    let raw = "${l.dir}/$id.raw"
+    let script = "${l.dir}/$id.$stamp.js"
+    if stamp == 0 || (try std.sys.Fs.write(raw, player)).ok() is .None { return false }
+    let done = l.ask(["prepare", raw.clone(), script.clone()]) is .Some(_)
+    let _ = (try std.sys.Fs.remove(raw)).ok()
+    if !done { return false }
+    l.drop_old(id)
+    l.recall()
+}
+
+pub fn Lock.usable(l: Lock) -> bool { !l.helper.is_empty() && !l.dir.is_empty() && l.strikes < STRIKES_OUT }
+
+pub fn Lock.renew(mut l: Lock) -> bool needs { http.Client, std.sys.Fs, std.sys.Process } {
+    let _ = (try std.sys.Fs.make_dir_all(l.dir)).ok()
+    let .Some(page) = fetch_page("https://www.youtube.com/iframe_api") else { return l.recall() }
+    let id = player_id(std.text.from_utf8_lossy(page.view_of()))
+    if id.is_empty() || (l.recall() && l.script.contains("/$id.")) { return l.recall() }
+    l.prepare(id) || l.recall()
+}
+
+pub fn Lock.ready(mut l: Lock) -> bool needs { http.Client, std.sys.Fs, std.sys.Process } {
+    if !l.usable() { return false }
+    if l.stamp > 0 && !l.script.is_empty() { return true }
+    l.recall() || (l.patient && l.renew())
+}
+
+pub fn Lock.jam(mut l: Lock) needs { std.sys.Fs } {
+    if !l.script.is_empty() { let _ = (try std.sys.Fs.remove(l.script)).ok() }
+    l.script = ""
+    l.stamp = 0
+    l.strikes += 1
+}
+
+pub fn Lock.turned(mut l: Lock) { l.strikes = 0 }
+
+priv fn uses_native_unlock(helper: str) -> bool {
+    helper == "bloodytube-unlock" || helper.ends_with("/bloodytube-unlock")
+}
+
+priv fn unlock_native(script: str, sig: str, pace: str) -> Option<str> needs { JscUnlock } {
+    provide { std.mem.Arena } {
+        let cs = (try std.ffi.CStr.from_str(script)).ok() ?? return .None
+        let cg = (try std.ffi.CStr.from_str(sig)).ok() ?? return .None
+        let cp = (try std.ffi.CStr.from_str(pace)).ok() ?? return .None
+        let buf: [u8; 4096] = [0; 4096]
+        let n = JscUnlock.unlock(cs, cg, cp, mut buf, UNLOCK_BUF)
+        if n <= 0 { .None } else { .Some(std.text.from_utf8_lossy(buf[0..n.to_u64()])) }
+    }
+}
+
+priv fn Lock.solve_pair(l: Lock, sealed: Sealed) -> Option<str> needs { std.sys.Process, JscUnlock } {
+    if uses_native_unlock(l.helper) {
+        if unlock_native(l.script, sealed.signature, sealed.pace) is .Some(said) { return .Some(said) }
+    }
+    l.ask(["unlock", l.script.clone(), sealed.signature.clone(), sealed.pace.clone()])
+}
+
+pub fn Lock.open(l: Lock, sealed: Sealed) -> Option<str> needs { std.sys.Process, JscUnlock } {
+    let .Some(said) = l.solve_pair(sealed) else { return .None }
+    let lines = said.trim().lines()
+    if lines.len() != 2 { return .None }
+    .Some(sealed.opened(lines[0], lines[1]))
+}

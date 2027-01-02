@@ -1,0 +1,33 @@
+namespace innertube
+
+priv fn read_reel(el: std.json.Cursor) -> core.Video {
+    let about = "command.reelWatchEndpoint.unserializedPrefetchData.playerResponse.videoDetails"
+    core.Video {
+        id: text_in(el, "command.reelWatchEndpoint", "videoId")
+        kind: .Short
+        title: text_in(el, about, "title")
+        by: text_in(el, about, "author")
+        by_id: text_in(el, about, "channelId")
+    }
+}
+
+priv fn TubeFeed.add_reel(mut f: TubeFeed, x: core.Video) {
+    if x.id.is_empty() { return }
+    for old in f.items { if old.id == x.id { return } }
+    f.items.push(x.clone())
+}
+
+pub fn parse_shorts(raw: [u8]) -> Option<TubeFeed> {
+    let .Some(root) = document(raw) else { return .None }
+    let .Some(cur) = opt_list(root, "entries") else { return .None }
+    let feed = TubeFeed { next: text_in(root, "continuationEndpoint.continuationCommand", "token") }
+    while ((try cur.next_elem()).ok() ?? .None) is .Some(el) { feed.add_reel(read_reel(el)) }
+    .Some(feed)
+}
+
+pub fn tube_shorts(account: Account, next: str) -> TubeFeed needs { http.Client, std.sys.Clock } fails { Error } {
+    let body = if next.is_empty() { std.json.encode(GuideBody {}) } else { std.json.encode(MoreBody { context: tube_context(), continuation: next.clone() }) }
+    let raw = ask_tube(account, "reel/reel_watch_sequence", body)?
+    let .Some(feed) = parse_shorts(raw.view_of()) else { fail change_in("Shorts") }
+    feed
+}

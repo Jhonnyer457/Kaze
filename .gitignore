@@ -1,0 +1,17 @@
+/out/
+/target/
+/.blood/
+*.o
+*.a
+.DS_Store
+__pycache__/
+*.pyc
+/.claude/
+.gradle/
+.kotlin/
+local.properties
+*.keystore
+*.jks
+*.p12
+*.p8
+.env

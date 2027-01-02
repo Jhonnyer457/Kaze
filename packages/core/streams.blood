@@ -1,0 +1,101 @@
+namespace core
+
+pub const MAX_STREAM_CACHE: u64 = 32
+priv const REFRESH_EARLY_S: u64 = 30
+
+@derive(Eq)
+pub struct CachedStream {
+    pub info: StreamInfo
+    stored_s: u64
+}
+
+priv fn CachedStream.fresh(entry: CachedStream, now: u64) -> bool {
+    let ttl = entry.info.expires_at_s
+    if now < entry.stored_s || ttl <= REFRESH_EARLY_S { return false }
+    now - entry.stored_s < ttl - REFRESH_EARLY_S
+}
+
+priv fn State.first_upcoming(s: State) -> str {
+    let .Some(idx) = s.queue.peek() else { return "" }
+    let .Some(t) = s.lib.tracks.get_view(idx.to_u64()) else { return "" }
+    s.sound_of(t.id)
+}
+
+priv fn State.soon(s: State) -> Vec<u32> {
+    let up = s.queue.upcoming(2)
+    if up.is_empty() && s.queue.peek() is .Some(first) { up.push(first) }
+    up
+}
+
+priv fn State.next_id(s: State) -> str {
+    let current = s.sound_id()
+    for idx in s.soon() {
+        let .Some(t) = s.lib.tracks.get_view(idx.to_u64()) else { continue }
+        let id = s.sound_of(t.id)
+        if !id.is_empty() && id != current && !s.kept_fresh(id) { return id }
+    }
+    ""
+}
+
+priv fn State.evict_id(s: State) -> str {
+    let current = s.sound_id()
+    let next = s.first_upcoming()
+    for id in s.stream_cache.keys_view() {
+        if id != current && id != next { return id.clone() }
+    }
+    ""
+}
+
+pub fn State.cache_stream(mut s: State, video_id: str, move info: StreamInfo) {
+    let _ = s.stream_cache.shift_remove(video_id)
+    if s.stream_cache.len() >= MAX_STREAM_CACHE {
+        let oldest = s.evict_id()
+        let _ = s.stream_cache.shift_remove(oldest)
+    }
+    s.stream_cache.insert(video_id.clone(), CachedStream { info, stored_s: s.wall_s })
+}
+
+fn State.use_stream(mut s: State, id: str) -> Option<StreamInfo> {
+    if s.files.get_view(id) is .Some(kept) { return .Some(kept.to_owned()) }
+    let .Some(entry) = s.stream_cache.shift_remove(id) else { return .None }
+    if entry.info.air.on() || !entry.fresh(s.wall_s) { return .None }
+    let info = entry.info.clone()
+    s.stream_cache.insert(id.clone(), move entry)
+    .Some(move info)
+}
+
+priv fn State.kept_fresh(s: State, id: str) -> bool { s.fresh_link(id) is .Some(_) }
+
+fn State.fresh_link(s: State, id: str) -> Option<StreamInfo> {
+    if s.files.get_view(id) is .Some(kept) { return .Some(kept.to_owned()) }
+    let .Some(entry) = s.stream_cache.get_view(id) else { return .None }
+    if entry.fresh(s.wall_s) { .Some(entry.info.clone()) } else { .None }
+}
+
+priv fn State.may_look_ahead(s: State) -> bool {
+    let current = s.sound_id()
+    !current.is_empty() && s.prefetch_id != current && s.queue.repeat != .One
+}
+
+priv fn State.lacks(s: State, next: str) -> bool {
+    !next.is_empty() && next != s.sound_id() && next != s.prefetch_id && !s.kept_fresh(next)
+}
+
+pub fn prefetch_upcoming(mut s: State) {
+    if s.queue.peek() is .Some(idx) { seek_clip(mut s, idx) }
+    if !s.may_look_ahead() { return }
+    let next = s.next_id()
+    if !s.lacks(next) { return }
+    s.prefetch_id = next.clone()
+    s.asks.push(.Prefetch { video_id: next })
+}
+
+fn drop_stream(mut s: State) {
+    s.prefetch_id = ""
+    s.asks.push(.DropStream)
+}
+
+fn State.forget_sound(mut s: State, id: str) -> bool {
+    let kept = s.files.remove(id) is .Some(_)
+    s.stream_cache.shift_remove(id) is .Some(_) || kept
+}

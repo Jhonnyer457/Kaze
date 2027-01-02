@@ -1,0 +1,46 @@
+namespace innertube
+
+priv const SONG: core.Track = core.Track { id: "song", title: "Paper Lanterns (Remastered)", artist: "Velvet Harbor & Friends", duration_ms: 200_000 }
+
+priv fn row(id: str, kind: str, title: str, under: str) -> str {
+    let cols = std.text.join(["{\"musicResponsiveListItemFlexColumnRenderer\":{\"text\":{\"runs\":[{\"text\":\"$x\"}]}}}" for x in [title.clone(), under.clone()]], ",")
+    let watch = "{\"videoId\":\"$id\",\"watchEndpointMusicSupportedConfigs\":{\"watchEndpointMusicConfig\":{\"musicVideoType\":\"MUSIC_VIDEO_TYPE_$kind\"}}}"
+    let press = "{\"musicItemThumbnailOverlayRenderer\":{\"content\":{\"musicPlayButtonRenderer\":{\"playNavigationEndpoint\":{\"watchEndpoint\":$watch}}}}}"
+    "{\"musicResponsiveListItemRenderer\":{\"playlistItemData\":{\"videoId\":\"$id\"},\"overlay\":$press,\"flexColumns\":[$cols]}}"
+}
+
+priv fn picked_clip(rows: Vec<str>) -> Option<str> {
+    let list = std.text.join(rows, ",")
+    let shelf = "{\"musicShelfRenderer\":{\"contents\":[$list]}}"
+    let page = "{\"contents\":{\"tabbedSearchResultsRenderer\":{\"tabs\":[{\"tabRenderer\":{\"content\":{\"sectionListRenderer\":{\"contents\":[$shelf]}}}}]}}}"
+    parse_clip(std.bytes.of_str(page).view_of(), SONG)
+}
+
+test "the most watched video of the artist wins over other takes and other uploads" {
+    assert picked_clip([
+        row("fan", "UGC", "Velvet Harbor - Paper Lanterns", "Someone • 9B views • 3:20"),
+        row("small", "OMV", "Paper Lanterns", "Velvet Harbor • 15M views • 3:35"),
+        row("live", "OMV", "Paper Lanterns (Live)", "Velvet Harbor • 8B views • 3:20"),
+        row("big", "OMV", "Paper Lanterns (Official Video)", "Velvet Harbor • 1.2B views • 4:23"),
+    ]) == .Some("big")
+}
+
+test "without a video of the artist an upload has to match in length and name" {
+    assert picked_clip([
+        row("long", "UGC", "Velvet Harbor - Paper Lanterns", "Someone • 9M views • 5:20"),
+        row("near", "UGC", "Velvet Harbor - Paper Lanterns (Lyrics)", "Someone • 2K views • 3:24"),
+        row("talk", "PODCAST_EPISODE", "Paper Lanterns by Velvet Harbor", "Someone • 3:20"),
+    ]) == .Some("near")
+    assert picked_clip([row("other", "OMV", "Paper Planes", "Velvet Harbor • 1M views • 3:20")]) == .Some("")
+}
+
+test "a song that is a video itself is its own video" {
+    assert picked_clip([row("big", "OMV", "Paper Lanterns", "Velvet Harbor • 1B views • 3:20"), row("song", "OMV", "Paper Lanterns", "Velvet Harbor • 2 views • 3:20")]) == .Some("song")
+}
+
+test "views and words are read as they are written" {
+    assert count_views("1.8B views") == 1_800_000_000 && count_views("210M views") == 210_000_000
+    assert count_views("1.4K views") == 1_400 && count_views("289 views") == 289
+    assert words_of("Don’t Stop 'Til - You (Get)") == ["dont", "stop", "til", "you", "get"]
+    assert plain_title("Kesariya (From \"X\") - Lofi") == "Kesariya" && plain_title("(Hidden)") == "(Hidden)"
+}

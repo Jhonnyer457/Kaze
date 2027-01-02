@@ -1,0 +1,114 @@
+namespace innertube
+
+priv const SIX_BUDGET_NS: u64 = 8_000_000_000
+priv const SIX_DIAL_S: i64 = 3
+priv const SIX_PAUSE_MS: i64 = 5
+priv const SIX_ANSWER_MOST: u64 = 4 * 1024 * 1024
+
+pub shareable service SixLine {
+    fn post(host: str, path: str, ua: str, body: str) -> Vec<u8> fails { Error };
+}
+
+pub layer SixLine.Live: SixLine needs { std.sys.Dns, std.sys.Net, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, tls.Tls } {
+    fn post(host: str, path: str, ua: str, body: str) -> Vec<u8> fails { Error } {
+        let until = std.sys.Clock.now() + SIX_BUDGET_NS
+        let line = open_line(host, until)?
+        let head = "POST $path HTTP/1.0\r\nHost: $host\r\nUser-Agent: $ua\r\nContent-Type: application/json\r\nContent-Length: ${body.len}\r\n\r\n"
+        let answer = exchange(move line, "$head$body", until)?
+        body_of(answer.view_of())?
+    }
+}
+
+pub layer SixLine.Canned(answer: str): SixLine {
+    fn post(host: str, path: str, ua: str, body: str) -> Vec<u8> fails { Error } {
+        if answer.is_empty() { fail offline("no IPv6 network") }
+        std.slice.to_vec(std.bytes.of_str(answer).view_of())
+    }
+}
+
+fn six_address(found: Vec<str>) -> Option<std.sys.Ipv6Addr> {
+    for a in found {
+        if a.contains(":") && !http.is_private(a) { return (try std.sys.Ipv6Addr.parse(a)).ok() }
+    }
+    .None
+}
+
+fn body_of(answer: [u8]) -> Vec<u8> fails { Error } {
+    let split = std.bytes.of_str("\r\n\r\n").view_of()
+    let at = std.bytes.find(answer, 0, answer.len, split)
+    if at == answer.len { fail Error.Http { detail: "cut answer" } }
+    let head = std.text.from_utf8(std.slice.to_vec(answer[0..at])) ?? ""
+    if !head.starts_with("HTTP/1.0 200 ") && !head.starts_with("HTTP/1.1 200 ") { fail Error.Http { detail: "refused answer" } }
+    std.slice.to_vec(answer[at + 4..answer.len])
+}
+
+priv fn offline(detail: str) -> Error { .Offline { detail: detail.clone() } }
+
+priv fn rest(until: u64) needs { std.sys.Clock } fails { Error } {
+    if std.tasks.scope_cancelled() { fail Error.Cancelled }
+    if std.sys.Clock.now() >= until { fail Error.TimedOut }
+    std.sys.Clock.sleep(std.time.millis(SIX_PAUSE_MS))
+}
+
+priv fn dial(host: str) -> std.os.Fd needs { std.sys.Dns, std.sys.Net } fails { Error } {
+    let found = try { std.sys.Dns.resolve(host)? } catch { _ => fail offline("no address") }
+    let .Some(ip) = six_address(found) else { fail offline("no IPv6 address") }
+    let limit = std.os.Timespec { sec: SIX_DIAL_S, nsec: 0 }
+    let fd = try { std.sys.Net.connect(std.sys.SocketAddr.v6(ip, 443), .Some(limit))? } catch { _ => fail offline("no IPv6 network") }
+    if (try std.sys.Net.set_nonblocking(fd, true)) is .Err(_) {
+        std.sys.Net.close(move fd) ?? ()
+        fail offline("no IPv6 network")
+    }
+    fd
+}
+
+priv fn open_line(host: str, until: u64) -> tls.io.Stream needs { std.sys.Dns, std.sys.Net, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, tls.Tls } fails { Error } {
+    let roots = try { tls.TrustStore.system()? } catch { _ => fail offline("no certificates") }
+    let seed = try { std.sys.Random.bytes(32)? } catch { _ => fail offline("no randomness") }
+    if seed.len() != 32 { fail offline("no randomness") }
+    let asked = tls.ClientConfig { server_name: tls.ServerName.Dns { name: host.clone() }, roots, alpn: ["http/1.1"] }
+    let fd = dial(host)?
+    let first = try { tls.io.Handshake.client_manual(move asked, move fd, tls.array32(seed.view_of()), std.sys.Clock.wall())? } catch { _ => fail offline("no secure line") }
+    loop (now: tls.io.Handshake = first) {
+        let step = try { now.advance()? } catch { _ => fail offline("no secure line") }
+        match step {
+            .Open { stream } => break stream
+            .Waiting { hs } => {
+                if (try rest(until)) is .Err(e) {
+                    hs.close()
+                    fail e
+                }
+                continue(hs)
+            }
+        }
+    }
+}
+
+fn is_over(flow: tls.io.Flow) -> bool {
+    match flow {
+        .Ended => true
+        .Failed { error: .Truncated { .. } } => true
+        _ => false
+    }
+}
+
+priv fn exchange(move line: tls.io.Stream, request: str, until: u64) -> std.bytes.Bytes needs { std.sys.Net, std.sys.Clock, tls.Tls } fails { Error } {
+    let answer = std.bytes.Bytes.new()
+    let (first, sent) = line.write(std.bytes.of_str(request).view_of())
+    loop (now: tls.io.Stream = first, flow: tls.io.Flow = sent) {
+        if is_over(flow) {
+            now.close()
+            break answer
+        }
+        if flow is .Failed { .. } || answer.len() > SIX_ANSWER_MOST {
+            now.close()
+            fail offline("the line dropped")
+        }
+        if flow is .Blocked && (try rest(until)) is .Err(e) {
+            now.close()
+            fail e
+        }
+        let (next, got) = now.read(mut answer)
+        continue(next, got)
+    }
+}

@@ -1,0 +1,101 @@
+namespace innertube
+
+priv const REFERENCE_SONG: str = "4D7u5KF7SP8"
+priv const MOST_HOPS: u64 = 4
+
+pub struct Desk {
+    pub plan: core.Plan = .Unknown
+    pub lock: Lock = Lock {}
+    account: Account = Account {}
+    pub guest: str = ""
+}
+
+priv enum Reach {
+    Served { url: str },
+    Refused,
+    Lost,
+}
+
+priv fn knock(url: str) -> Option<http.ClientResponse> needs { http.Client } {
+    let info = core.StreamInfo { url: url.clone(), user_agent: WEB_UA }
+    let .Some(req) = (try tail_request(info, stream_size(url))).ok() else { return .None }
+    (try http.Client.execute(req)).ok()
+}
+
+priv fn reach(url: str) -> Reach needs { http.Client } {
+    let at = url.clone()
+    for _ in 0..MOST_HOPS {
+        if stream_size(at) < 2 { return .Refused }
+        let .Some(resp) = knock(at) else { return .Lost }
+        if resp.status == 206 { return .Served { url: at } }
+        let next = resp.header("Location") ?? ""
+        if next.is_empty() { return if resp.status >= 500 { .Lost } else { .Refused } }
+        at = next.clone()
+    }
+    .Lost
+}
+
+priv fn Desk.offer(d: Desk, video_id: str, stamp: u64) -> Offer needs { http.Client, std.sys.Clock } {
+    let .Some(raw) = (try ask_own_player(d.account, video_id, stamp)).ok() else { return Offer {} }
+    parse_offer(raw.view_of())
+}
+
+pub fn Desk.greet(mut d: Desk) needs { http.Client } { if d.guest.is_empty() { d.guest = (try fetch_guest()).ok() ?? "" } }
+
+pub fn Desk.seat(mut d: Desk, account: Account) needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Process } {
+    d.account = account.clone()
+    d.plan = .Unknown
+    d.lock.turned()
+    if !d.lock.patient || !d.account.signed_in() || !d.lock.usable() { return }
+    d.plan = d.offer(REFERENCE_SONG, 0).plan
+    if d.plan == .Premium { let _ = d.lock.renew() }
+}
+
+priv fn Desk.unseal(mut d: Desk, sealed: Sealed) -> Option<core.StreamInfo> needs { http.Client, std.sys.Fs, std.sys.Process, JscUnlock } {
+    let found: Reach = if d.lock.open(sealed) is .Some(url) { reach(url) } else { .Refused }
+    match found {
+        .Served { url } => {
+            d.lock.turned()
+            let info = sealed.info.clone()
+            info.url = url.clone()
+            return .Some(info)
+        }
+        .Refused => d.lock.jam()
+        .Lost => {}
+    }
+    .None
+}
+
+priv fn Desk.resolve_own(mut d: Desk, video_id: str) -> Option<core.StreamInfo> needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Process, JscUnlock } {
+    if !d.account.signed_in() || d.plan == .Free || !d.lock.ready() { return .None }
+    let .Some(sealed) = d.offer(video_id, d.lock.stamp).best else { return .None }
+    d.plan = .Premium
+    d.unseal(sealed)
+}
+
+pub fn Desk.resolve(mut d: Desk, video_id: str) -> core.StreamInfo needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Process, JscUnlock, SixLine, std.tasks.Tasks } fails { Error } {
+    if d.resolve_own(video_id) is .Some(info) { return info }
+    resolve_stream(mut d.guest, video_id)?
+}
+
+pub const RESOLVE_BUDGET_NS: u64 = 25_000_000_000
+
+pub fn Desk.resolve_with(mut d: Desk, video_id: str, stop: std.sync.WaitFlag, budget_ns: u64) -> core.StreamInfo needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Process, std.tasks.Tasks, JscUnlock, SixLine } fails { Error } {
+    let found: Result<core.StreamInfo, Error> = .Err(.Cancelled)
+    let cut = false
+    scope {
+        let token = std.tasks.scope_token()
+        let watch = fork {
+            let _ = stop.wait_cancel(.Some(budget_ns))
+            token.cancel()
+        }
+        found = try d.resolve(video_id)
+        cut = std.tasks.scope_cancelled()
+        token.cancel()
+        let _ = watch.join()
+    }
+    if found is .Ok(info) { return info.clone() }
+    if stop.is_set() { fail Error.Cancelled }
+    if cut { fail Error.TimedOut }
+    found?
+}

@@ -1,0 +1,133 @@
+{
+ "about": "Synthetic lyrics response shapes, written by hand for tests. Not recorded from YouTube Music.",
+ "plain": {
+  "contents": {
+   "sectionListRenderer": {
+    "contents": [
+     {
+      "musicFutureShelfRenderer": {}
+     },
+     {
+      "musicDescriptionShelfRenderer": {
+       "description": {
+        "runs": [
+         {
+          "text": "Sample words"
+         }
+        ]
+       }
+      }
+     }
+    ]
+   }
+  }
+ },
+ "none": {
+  "contents": {
+   "messageRenderer": {
+    "text": {
+     "runs": [
+      {
+       "text": "Lyrics not available"
+      }
+     ]
+    }
+   }
+  }
+ },
+ "plain_renamed": {
+  "contents": {
+   "sectionListRenderer": {
+    "contents": [
+     {
+      "musicFutureShelfRenderer": {}
+     },
+     {
+      "musicDescriptionShelfRenderer": {
+       "body": "Sample words"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "timed_mixed": {
+  "contents": {
+   "elementRenderer": {
+    "newElement": {
+     "type": {
+      "componentType": {
+       "model": {
+        "timedLyricsModel": {
+         "lyricsData": {
+          "sourceMessage": 4,
+          "timedLyricsData": [
+           {
+            "lyricLine": "Sample one",
+            "cueRange": {
+             "startTimeMilliseconds": 0
+            }
+           },
+           {
+            "lyricLine": "No time"
+           },
+           7,
+           {
+            "lyricLine": "Sample two",
+            "cueRange": {
+             "startTimeMilliseconds": "4000"
+            }
+           }
+          ]
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "timed_renamed": {
+  "contents": {
+   "elementRenderer": {
+    "newElement": {
+     "type": {
+      "componentType": {
+       "model": {
+        "timedLyricsModel": {
+         "lyricsData": {
+          "sourceMessage": 4,
+          "timedLyricsData": [
+           {
+            "line": "Sample one",
+            "at": 0
+           }
+          ]
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "timed_none": {
+  "contents": {
+   "elementRenderer": {
+    "newElement": {
+     "type": {
+      "componentType": {
+       "model": {
+        "musicMessageModel": {
+         "text": "Lyrics not available at this time."
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

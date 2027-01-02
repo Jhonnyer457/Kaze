@@ -1,0 +1,210 @@
+namespace innertube
+
+priv fn synthetic(file: str, name: str) -> str needs { std.sys.Fs } {
+    let raw = (try std.sys.Fs.read("fixtures/synthetic/$file.json")).ok() ?? []
+    let .Some(at) = opt_obj(std.json.Cursor.new(raw.view_of()), name) else { return "" }
+    let .Some(bytes) = (try at.raw()).ok() else { return "" }
+    (try bytes.to_str()).ok() ?? ""
+}
+
+priv fn answer(file: str, name: str) needs { std.sys.Fs, http.ClientStubCtrl } {
+    let body = synthetic(file, name)
+    assert !body.is_empty()
+    http.ClientStubCtrl.set_default_reply(.Some(.Ok { status: 200, body: std.bytes.of_str(body) }))
+}
+
+priv fn reports_change(e: Option<Error>, part: str) -> bool {
+    e is .Some(fault) && fault.message().contains("could not read") && fault.message().contains(part)
+}
+
+priv fn ids(tracks: Vec<core.Track>) -> Vec<str> { [t.id.clone() for t in tracks] }
+
+test "search keeps readable songs, knows an empty result and reports a changed answer" {
+    provide { std.sys.Host, http.Client.Stub(.empty()) } {
+        answer("search", "mixed")
+        let songs = search_songs("lamp")?
+        assert ids(songs) == ["s1", "s2"]
+        assert songs[0].title == "First Lamp" && songs[0].duration_ms == 190_000
+        answer("search", "none")
+        assert search_songs("lamp")?.is_empty()
+        for name in ["renamed_rows", "renamed_sections", "wrong_type"] {
+            answer("search", name)
+            assert reports_change((try search_songs("lamp")).err(), "search")
+        }
+        http.ClientStubCtrl.set_default_reply(.Some(.Ok { status: 200, body: std.bytes.of_str("{\"contents\":") }))
+        assert reports_change((try search_songs("lamp")).err(), "search")
+    }
+}
+
+test "home keeps readable shelves, knows an empty page and reports a changed answer" {
+    provide { std.sys.Host, http.Client.Stub(.empty()) } {
+        answer("home", "mixed")
+        let page = fetch_home(Account {}, "")?
+        assert page.shelves.len() == 2 && page.moods.is_empty() && page.next == "page-2"
+        assert page.shelves[0].shape == .Songs && page.shelves[0].picks.len() == 1
+        assert page.shelves[1].picks[0] is .Card(c) && c.cover_url == "https://example.invalid/large"
+        answer("home", "none")
+        assert fetch_home(Account {}, "")?.shelves.is_empty()
+        answer("home", "last_page_unsupported")
+        assert fetch_more_home(Account {}, "page-2")?.shelves.is_empty()
+        for name in ["renamed_sections", "renamed_rows"] {
+            answer("home", name)
+            assert reports_change((try fetch_home(Account {}, "")).err(), "home")
+        }
+    }
+}
+
+test "a guest reaches the end of home without a warning, and an empty first page is still reported" {
+    provide { std.sys.Host, http.Client.Stub(.empty()) } {
+        answer("home", "end")
+        let last = fetch_more_home(Account {}, "page-2")?
+        assert last.shelves.is_empty() && last.next.is_empty()
+        assert reports_change((try fetch_home(Account {}, "")).err(), "home")
+        for name in ["renamed_sections", "renamed_tab"] {
+            answer("home", name)
+            assert reports_change((try fetch_more_home(Account {}, "page-2")).err(), "home")
+        }
+    }
+}
+
+test "the library keeps readable playlists, knows an empty one and reports a changed answer" {
+    provide { std.sys.Host, http.Client.Stub(.empty()) } {
+        answer("library", "mixed")
+        let cards = fetch_library(Account {})?
+        assert cards.len() == 1 && cards[0].id == "PLa" && cards[0].by.is_empty()
+        answer("library", "none")
+        assert fetch_library(Account {})?.is_empty()
+        answer("library", "renamed_rows")
+        assert reports_change((try fetch_library(Account {})).err(), "library")
+    }
+}
+
+test "a playlist keeps readable songs across pages and tells empty, unavailable and changed apart" {
+    provide { std.sys.Host, http.Client.Stub(.empty()) } {
+        for (name, found) in [("mixed", "[p1]"), ("broken_next_page", "[p1]"), ("more", "[p2]"), ("none", "[]"), ("only_unavailable", "[]")] {
+            answer("playlist", name)
+            let tracks = fetch_more_songs(Account {}, "page-2")?.tracks
+            assert "${ids(tracks)}" == found
+        }
+        for name in ["renamed_rows", "renamed_sections", "more_renamed"] {
+            answer("playlist", name)
+            assert reports_change((try fetch_more_songs(Account {}, "page-2")).err(), "playlist")
+            assert reports_change((try fetch_likes(Account {}, "")).err(), "liked songs")
+        }
+        answer("playlist", "broken_next_page")
+        assert reports_change((try fetch_likes(Account {}, "")).err(), "liked songs")
+    }
+}
+
+test "opening a playlist that no longer reads fails, and an empty one opens empty" {
+    provide { std.sys.Host, http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_post("/youtubei/v1/next", 200, synthetic("next", "broken_queue"))
+        answer("playlist", "renamed_rows")
+        assert reports_change((try fetch_mix(Account {}, "PL1")).err(), "playlist")
+        answer("playlist", "none")
+        assert fetch_mix(Account {}, "PL1")?.tracks.is_empty()
+    }
+}
+
+test "broken lyrics leave the queue whole and a broken queue leaves the lyrics" {
+    provide { std.sys.Host, http.Client.Stub(.empty()) } {
+        answer("next", "broken_lyrics")
+        assert ids(fetch_next("n1")?.tracks) == ["n1", "n2"]
+        assert reports_change((try fetch_lyrics("n1")).err(), "lyrics")
+        answer("next", "no_lyrics")
+        assert fetch_next("n1")?.tracks.len() == 1
+        assert fetch_lyrics("n1")?.source == "none"
+        answer("next", "broken_queue")
+        assert fetch_next("n1")?.lyrics_browse_id == "MPLYt_sample"
+        answer("next", "no_queue")
+        assert fetch_next("n1")?.tracks.is_empty()
+        answer("next", "renamed_tabs")
+        assert reports_change((try fetch_next("n1")).err(), "up next")
+    }
+}
+
+test "lyrics keep readable lines, know a song without words and report a changed answer" {
+    provide { std.sys.Host, http.Client.Stub(.empty()) } {
+        answer("lyrics", "timed_mixed")
+        let timed = fetch_lyrics_by_id("n1", "MPLYt_sample")?
+        assert [x.at_ms for x in timed.lines] == [0, 4000] && timed.text == "Sample one\nSample two"
+        answer("lyrics", "plain")
+        assert fetch_lyrics_by_id("n1", "MPLYt_sample")?.text == "Sample words"
+        answer("lyrics", "none")
+        assert fetch_lyrics_by_id("n1", "MPLYt_sample")?.text.is_empty()
+        http.ClientStubCtrl.on_post("fields=contents", 200, synthetic("lyrics", "timed_none"))
+        let silent = fetch_lyrics_by_id("n1", "MPLYt_sample")?
+        assert silent.text.is_empty() && silent.lines.is_empty()
+        http.ClientStubCtrl.clear_routes()
+        for name in ["plain_renamed", "timed_renamed"] {
+            answer("lyrics", name)
+            assert reports_change((try fetch_lyrics_by_id("n1", "MPLYt_sample")).err(), "lyrics")
+        }
+    }
+}
+
+test "the account survives odd optional fields and a signed out answer is not a changed one" {
+    provide { std.sys.Host, http.Client.Stub(.empty()) } {
+        answer("account", "mixed")
+        let who = fetch_profile(Account {})?
+        assert who.name == "Sample Listener" && who.handle.is_empty() && who.photo_url == "https://example.invalid/photo"
+        answer("account", "renamed")
+        assert reports_change((try fetch_profile(Account {})).err(), "account")
+        answer("account", "signed_out")
+        assert (try fetch_profile(Account {})).err() is .Some(.Account { .. })
+    }
+}
+
+test "player metadata reads numbers as text or digits and tells a changed answer from a refused song" {
+    provide { std.sys.Host, http.Client.Stub(.empty()) } {
+        answer("player", "mixed")
+        let info = resolve_innertube("g", "v1")?
+        assert info.bitrate == 0 && info.duration_ms == 9000 && info.expires_at_s == 600
+        answer("player", "text_numbers")
+        assert resolve_innertube("g", "v1")?.bitrate == 128_000
+        answer("player", "sealed_only")
+        assert (try resolve_innertube("g", "v1")).err() is .Some(.Unplayable { .. })
+        for name in ["renamed", "renamed_formats"] {
+            answer("player", name)
+            assert reports_change((try resolve_innertube("g", "v1")).err(), "player")
+        }
+    }
+}
+
+test "an error never repeats what YouTube sent" {
+    provide { std.sys.Host, http.Client.Stub(.empty()) } {
+        answer("player", "private_status")
+        let .Some(fault) = (try resolve_innertube("g", "v1")).err() else { assert false; return }
+        assert !"$fault".contains("secret") && !"$fault".contains("example.invalid")
+    }
+}
+
+priv fn card_row(id: str, title: str) -> str {
+    "{\"musicResponsiveListItemRenderer\":{\"navigationEndpoint\":{\"browseEndpoint\":{\"browseId\":\"$id\"}},\"flexColumns\":[{\"musicResponsiveListItemFlexColumnRenderer\":{\"text\":{\"simpleText\":\"$title\"}}}]}}"
+}
+
+priv fn card_answer(rows: str) needs { http.ClientStubCtrl } {
+    let body = "{\"contents\":{\"tabbedSearchResultsRenderer\":{\"tabs\":[{\"tabRenderer\":{\"content\":{\"sectionListRenderer\":{\"contents\":[{\"musicShelfRenderer\":{\"contents\":[$rows]}}]}}}}]}}}"
+    http.ClientStubCtrl.set_default_reply(.Some(.Ok { status: 200, body: std.bytes.of_str(body) }))
+}
+
+test "a search for artists keeps readable cards, knows an empty result and reports a changed answer" {
+    provide { std.sys.Host, http.Client.Stub(.empty()) } {
+        card_answer("${card_row("UC1", "Velvet Harbor")},{\"renamedRenderer\":{}}")
+        let cards = search_cards("lamp", .Artists)?
+        assert cards.len() == 1 && cards[0].id == "UC1" && cards[0].title == "Velvet Harbor"
+        answer("search", "none")
+        assert search_cards("lamp", .Artists)?.is_empty()
+        for name in ["renamed_rows", "renamed_sections", "wrong_type"] {
+            answer("search", name)
+            assert reports_change((try search_cards("lamp", .Artists)).err(), "artists")
+        }
+    }
+}
+
+test "at most three artists come before the albums" {
+    let artists = [core.Card { id: "a$i" } for i in 0..5]
+    let feeds = catalog_feeds(artists, [core.Card { id: "b" }], [])
+    assert feeds.len() == 1 && feeds[0].picks.len() == 4
+    assert catalog_feeds([], [], []).is_empty()
+}

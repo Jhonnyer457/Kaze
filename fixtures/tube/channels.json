@@ -1,0 +1,162 @@
+{
+ "contents": {
+  "twoColumnBrowseResultsRenderer": {
+   "tabs": [
+    {
+     "tabRenderer": {
+      "selected": true,
+      "content": {
+       "sectionListRenderer": {
+        "contents": [
+         {
+          "itemSectionRenderer": {
+           "contents": [
+            {
+             "shelfRenderer": {
+              "content": {
+               "expandedShelfContentsRenderer": {
+                "items": [
+                 {
+                  "channelRenderer": {
+                   "channelId": "UCsample01",
+                   "title": {
+                    "simpleText": "Slow Kitchen"
+                   },
+                   "navigationEndpoint": {
+                    "browseEndpoint": {
+                     "browseId": "UCsample01"
+                    }
+                   },
+                   "thumbnail": {
+                    "thumbnails": [
+                     {
+                      "url": "//yt3.ggpht.com/sample-face-01=s88"
+                     }
+                    ]
+                   },
+                   "subscriberCountText": {
+                    "simpleText": "@sample01"
+                   },
+                   "videoCountText": {
+                    "simpleText": "20K subscribers"
+                   },
+                   "subscriptionButton": {
+                    "subscribed": true
+                   }
+                  }
+                 },
+                 {
+                  "channelRenderer": {
+                   "channelId": "UCsample00",
+                   "title": {
+                    "simpleText": "Harbor Films"
+                   },
+                   "navigationEndpoint": {
+                    "browseEndpoint": {
+                     "browseId": "UCsample00"
+                    }
+                   },
+                   "thumbnail": {
+                    "thumbnails": [
+                     {
+                      "url": "//yt3.ggpht.com/sample-face-00=s88"
+                     }
+                    ]
+                   },
+                   "subscriberCountText": {
+                    "simpleText": "@sample00"
+                   },
+                   "videoCountText": {
+                    "simpleText": "10K subscribers"
+                   },
+                   "subscriptionButton": {
+                    "subscribed": true
+                   }
+                  }
+                 },
+                 {
+                  "channelRenderer": {
+                   "channelId": "UCsample10",
+                   "title": {
+                    "simpleText": "Salt and Bread"
+                   },
+                   "navigationEndpoint": {
+                    "browseEndpoint": {
+                     "browseId": "UCsample10"
+                    }
+                   },
+                   "thumbnail": {
+                    "thumbnails": [
+                     {
+                      "url": "//yt3.ggpht.com/sample-face-10=s88"
+                     }
+                    ]
+                   },
+                   "subscriberCountText": {
+                    "simpleText": "@sample10"
+                   },
+                   "videoCountText": {
+                    "simpleText": "110K subscribers"
+                   },
+                   "subscriptionButton": {
+                    "subscribed": true
+                   }
+                  }
+                 },
+                 {
+                  "channelRenderer": {
+                   "channelId": "UCsample11",
+                   "title": {
+                    "simpleText": "Moon Workshop"
+                   },
+                   "navigationEndpoint": {
+                    "browseEndpoint": {
+                     "browseId": "UCsample11"
+                    }
+                   },
+                   "thumbnail": {
+                    "thumbnails": [
+                     {
+                      "url": "//yt3.ggpht.com/sample-face-11=s88"
+                     }
+                    ]
+                   },
+                   "subscriberCountText": {
+                    "simpleText": "@sample11"
+                   },
+                   "videoCountText": {
+                    "simpleText": "120K subscribers"
+                   },
+                   "subscriptionButton": {
+                    "subscribed": true
+                   }
+                  }
+                 }
+                ]
+               }
+              }
+             }
+            }
+           ]
+          }
+         },
+         {
+          "continuationItemRenderer": {
+           "trigger": "CONTINUATION_TRIGGER_ON_ITEM_SHOWN",
+           "continuationEndpoint": {
+            "continuationCommand": {
+             "token": "sample-token",
+             "request": "CONTINUATION_REQUEST_TYPE_BROWSE"
+            }
+           }
+          }
+         }
+        ]
+       }
+      }
+     }
+    }
+   ]
+  }
+ }
+}

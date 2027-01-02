@@ -1,0 +1,121 @@
+namespace core
+
+priv fn near_the_end(ids: Vec<str>, at: u64) -> State {
+    let s = State {}
+    let list = [s.lib.intern(Track { id: id.clone(), title: id.clone(), duration_ms: 200_000 }) for id in ids]
+    for id in ids { s.cache_stream(id, StreamInfo { url: "https://example.invalid/$id", expires_at_s: 600 }) }
+    on(mut s, .PlayListAt { tracks: list, at })
+    s.orders = []
+    s.asks = []
+    tick_of(mut s, s.play.take, .Playing, 180_000)
+    s
+}
+
+priv fn tick_of(mut s: State, take: u64, status: PlayStatus, pos_ms: u64) {
+    on(mut s, .AudioTick { take, status, pos_ms, dur_ms: 200_000 })
+}
+
+priv fn prepared(s: State) -> u64 { if s.ahead is .Some(a) { a.take } else { 0 } }
+
+priv fn prepare_of(s: State, id: str) -> Order {
+    .Prepare { take: prepared(s), url: "https://example.invalid/$id", user_agent: "" }
+}
+
+test "peek names the song that a natural end moves to" {
+    for repeat in [RepeatMode.Off, RepeatMode.All, RepeatMode.One] {
+        for (at, queued) in [(0u64, false), (2, false), (2, true)] {
+            let q = Queue { repeat }
+            assert q.peek() is .None
+            q.start([4u32, 5, 6], at)
+            if queued { q.enqueue(9) }
+            let expected = q.peek()
+            assert q.advance(false) == expected
+        }
+    }
+}
+
+test "the next song is prepared once near the end and followed without loading it" {
+    let s = near_the_end(["a", "b", "c"], 0)
+    assert s.orders == [prepare_of(s, "b")]
+    tick_of(mut s, s.play.take, .Playing, 181_000)
+    assert s.orders.len() == 1
+    let (old, next) = (s.play.take, prepared(s))
+    s.orders = []
+    tick_of(mut s, next, .Playing, 0)
+    assert s.play.track == .Some(1u32) && s.queue.cursor == 1 && s.play.take == next
+    assert s.play.pos_ms == 0 && s.play.status == .Playing && s.orders.is_empty()
+    assert s.asks.contains(.FetchNext { video_id: "b" })
+    tick_of(mut s, old, .Ended, 200_000)
+    tick_of(mut s, next, .Playing, 1_000)
+    assert s.queue.cursor == 1 && s.play.pos_ms == 1_000 && s.orders.is_empty()
+}
+
+test "a song far from its end prepares nothing, and seeking back lets the prepared one go" {
+    let s = near_the_end(["a", "b"], 0)
+    s.orders = []
+    on(mut s, .SeekTo(10_000))
+    assert s.orders == [Order.SeekMs(10_000), Order.Unprepare] && s.ahead is .None
+    on(mut s, .SeekTo(190_000))
+    assert s.orders[3] == prepare_of(s, "b")
+}
+
+test "changing what comes next changes what is prepared" {
+    let s = near_the_end(["a", "b", "c"], 0)
+    s.selected = 2
+    s.lib.search_ids = [0, 1, 2]
+    s.page = .Search
+    on(mut s, .QueueSelected)
+    assert s.orders[1] == prepare_of(s, "c")
+    s.queue.up_next = []
+    s.queue.repeat = .All
+    on(mut s, .CycleRepeat)
+    assert s.queue.repeat == .One && s.orders[2] == prepare_of(s, "a")
+    let next = prepared(s)
+    tick_of(mut s, next, .Playing, 0)
+    assert s.play.track == .Some(0u32) && s.play.take == next && s.queue.cursor == 0
+}
+
+test "repeating the list prepares its first song from the last" {
+    let s = near_the_end(["a", "b"], 1)
+    assert s.orders.is_empty()
+    on(mut s, .CycleRepeat)
+    assert s.orders == [prepare_of(s, "a")]
+}
+
+test "a next song that was withdrawn too late gives way to the right one" {
+    let s = near_the_end(["a", "b", "c"], 0)
+    let withdrawn = prepared(s)
+    s.queue.enqueue(2)
+    prepare_ahead(mut s)
+    tick_of(mut s, withdrawn, .Playing, 0)
+    assert s.play.track == .Some(2u32) && s.play.take > withdrawn
+    assert s.orders[s.orders.len() - 1] is .PlayUrl { url, .. } && url.ends_with("/c")
+    let cursor = s.queue.cursor
+    tick_of(mut s, withdrawn, .Playing, 1_000)
+    assert s.queue.cursor == cursor && s.play.track == .Some(2u32)
+}
+
+test "skipping by hand never lets the prepared song advance the queue again" {
+    let s = near_the_end(["a", "b", "c"], 0)
+    let next = prepared(s)
+    on(mut s, .Next)
+    assert s.queue.cursor == 1 && s.play.take > next && s.ahead is .None
+    tick_of(mut s, next, .Playing, 0)
+    assert s.queue.cursor == 1 && s.play.status == .Loading
+}
+
+test "a next song without a fresh link ends the ordinary way" {
+    let s = near_the_end(["a", "b"], 0)
+    s.stream_cache = Map.new()
+    s.orders = []
+    tick_of(mut s, s.play.take, .Playing, 185_000)
+    assert s.orders == [Order.Unprepare]
+    tick_of(mut s, s.play.take, .Ended, 200_000)
+    assert s.queue.cursor == 1 && s.asks.contains(.ResolveAndPlay { track_idx: 1, video_id: "b" })
+}
+
+test "a prepared song that fails right after the handoff is the one that reports it" {
+    let s = near_the_end(["a", "b"], 0)
+    on(mut s, .AudioError { take: prepared(s), pos_ms: 0, detail: "lost" })
+    assert s.play.track == .Some(1u32) && s.play.status == .Failed && s.play.trouble == "lost"
+}

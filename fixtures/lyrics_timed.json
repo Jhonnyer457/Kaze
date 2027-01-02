@@ -1,0 +1,201 @@
+{
+ "contents": {
+  "elementRenderer": {
+   "newElement": {
+    "type": {
+     "componentType": {
+      "model": {
+       "timedLyricsModel": {
+        "lyricsData": {
+         "timedLyricsData": [
+          {
+           "lyricLine": "♪",
+           "cueRange": {
+            "startTimeMilliseconds": "0",
+            "endTimeMilliseconds": "4000",
+            "metadata": {
+             "id": "0"
+            }
+           }
+          },
+          {
+           "lyricLine": "Red light runs along the river",
+           "cueRange": {
+            "startTimeMilliseconds": "4000",
+            "endTimeMilliseconds": "8000",
+            "metadata": {
+             "id": "1"
+            }
+           }
+          },
+          {
+           "lyricLine": "Every window holds a name",
+           "cueRange": {
+            "startTimeMilliseconds": "8000",
+            "endTimeMilliseconds": "12000",
+            "metadata": {
+             "id": "2"
+            }
+           }
+          },
+          {
+           "lyricLine": "I was waiting for the morning",
+           "cueRange": {
+            "startTimeMilliseconds": "12000",
+            "endTimeMilliseconds": "16000",
+            "metadata": {
+             "id": "3"
+            }
+           }
+          },
+          {
+           "lyricLine": "You were walking through the rain and calling all the streets by name",
+           "cueRange": {
+            "startTimeMilliseconds": "16000",
+            "endTimeMilliseconds": "20000",
+            "metadata": {
+             "id": "4"
+            }
+           }
+          },
+          {
+           "lyricLine": "Hold on, hold on",
+           "cueRange": {
+            "startTimeMilliseconds": "20000",
+            "endTimeMilliseconds": "24000",
+            "metadata": {
+             "id": "5"
+            }
+           }
+          },
+          {
+           "lyricLine": "The night is only turning over",
+           "cueRange": {
+            "startTimeMilliseconds": "24000",
+            "endTimeMilliseconds": "28000",
+            "metadata": {
+             "id": "6"
+            }
+           }
+          },
+          {
+           "lyricLine": "Hold on, hold on",
+           "cueRange": {
+            "startTimeMilliseconds": "28000",
+            "endTimeMilliseconds": "32000",
+            "metadata": {
+             "id": "7"
+            }
+           }
+          },
+          {
+           "lyricLine": "We are closer than the sound",
+           "cueRange": {
+            "startTimeMilliseconds": "32000",
+            "endTimeMilliseconds": "36000",
+            "metadata": {
+             "id": "8"
+            }
+           }
+          },
+          {
+           "lyricLine": "♪",
+           "cueRange": {
+            "startTimeMilliseconds": "36000",
+            "endTimeMilliseconds": "40000",
+            "metadata": {
+             "id": "9"
+            }
+           }
+          },
+          {
+           "lyricLine": "Paper boats and broken radios",
+           "cueRange": {
+            "startTimeMilliseconds": "40000",
+            "endTimeMilliseconds": "44000",
+            "metadata": {
+             "id": "10"
+            }
+           }
+          },
+          {
+           "lyricLine": "Sing it slower, sing it low",
+           "cueRange": {
+            "startTimeMilliseconds": "44000",
+            "endTimeMilliseconds": "48000",
+            "metadata": {
+             "id": "11"
+            }
+           }
+          },
+          {
+           "lyricLine": "All the city lights are breathing",
+           "cueRange": {
+            "startTimeMilliseconds": "48000",
+            "endTimeMilliseconds": "52000",
+            "metadata": {
+             "id": "12"
+            }
+           }
+          },
+          {
+           "lyricLine": "In a rhythm that we know",
+           "cueRange": {
+            "startTimeMilliseconds": "52000",
+            "endTimeMilliseconds": "56000",
+            "metadata": {
+             "id": "13"
+            }
+           }
+          },
+          {
+           "lyricLine": "Hold on, hold on",
+           "cueRange": {
+            "startTimeMilliseconds": "56000",
+            "endTimeMilliseconds": "60000",
+            "metadata": {
+             "id": "14"
+            }
+           }
+          },
+          {
+           "lyricLine": "The night is only turning over",
+           "cueRange": {
+            "startTimeMilliseconds": "60000",
+            "endTimeMilliseconds": "64000",
+            "metadata": {
+             "id": "15"
+            }
+           }
+          },
+          {
+           "lyricLine": "Hold on, hold on",
+           "cueRange": {
+            "startTimeMilliseconds": "64000",
+            "endTimeMilliseconds": "68000",
+            "metadata": {
+             "id": "16"
+            }
+           }
+          },
+          {
+           "lyricLine": "We are closer than the sound",
+           "cueRange": {
+            "startTimeMilliseconds": "68000",
+            "endTimeMilliseconds": "72000",
+            "metadata": {
+             "id": "17"
+            }
+           }
+          }
+         ],
+         "sourceMessage": "Source: Fixture"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

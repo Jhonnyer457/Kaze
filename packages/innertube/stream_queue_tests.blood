@@ -1,0 +1,187 @@
+namespace innertube
+
+priv shareable service GateCtrl {
+    fn wait_asked() -> bool;
+    fn open_up();
+}
+
+priv layer GatedClient: http.Client, GateCtrl needs { http.Client } {
+    let asked: std.sync.WaitFlag = std.sync.WaitFlag.new()
+    let opened: std.sync.WaitFlag = std.sync.WaitFlag.new()
+
+    fn open(req: http.ClientRequest) -> http.OpenedResponse fails { http.ClientError } {
+        asked.notify_all()
+        if !opened.wait_cancel(.Some(5_000_000_000)) { fail http.ClientError.Request { method: req.method, url: req.url.clone(), kind: .Cancelled } }
+        http.Client.open(req)?
+    }
+    fn read_body(mut handle: http.BodyHandle, max_bytes: u64) -> http.ClientBodyChunk fails { http.ClientError } { http.Client.read_body(mut handle, max_bytes)? }
+    fn close_body(move handle: http.BodyHandle) fails { http.ClientError } { http.Client.close_body(move handle)? }
+    fn execute_all(reqs: [http.ClientRequest], max_in_flight: u64) -> Vec<Result<http.ClientResponse, http.ClientError>> { http.Client.execute_all(reqs, max_in_flight) }
+
+    fn wait_asked() -> bool { asked.wait_cancel(.Some(5_000_000_000)) }
+    fn open_up() { opened.notify_all() }
+}
+
+priv fn stub_song() needs { http.ClientStubCtrl } {
+    let format = "{\"url\":\"https://media.example.invalid/play?clen=5000\",\"mimeType\":\"audio/webm; codecs=opus\",\"bitrate\":1000}"
+    http.ClientStubCtrl.on_post("/youtubei/v1/visitor_id", 200, "{\"responseContext\":{\"visitorData\":\"g1\"}}")
+    http.ClientStubCtrl.on_post("/youtubei/v1/player", 200, "{\"playabilityStatus\":{\"status\":\"OK\"},\"streamingData\":{\"adaptiveFormats\":[$format]}}")
+    http.ClientStubCtrl.on_get("/play", 206, "ab")
+}
+
+priv fn line_of(msg: core.Msg) -> str {
+    match msg {
+        .StreamResolved { video_id, .. } => "ready $video_id"
+        .StreamFailed { reason, .. } => "failed $reason"
+        .PrefetchFailed(id) => "ahead failed $id"
+        _ => "other"
+    }
+}
+
+priv fn told(news: Option<Vec<core.Msg>>) -> Vec<str> { [line_of(m) for m in news ?? []] }
+
+priv fn hear_once(lane: StreamQueue) -> Vec<str> needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Process, std.tasks.Tasks, JscUnlock, SixLine } {
+    let desk = Desk {}
+    told(lane.next(mut desk))
+}
+
+priv layer NoPrograms: std.sys.Process {
+    fn run_status(cmd: std.sys.Command) -> std.sys.Output fails { std.sys.IoError } { fail std.sys.IoError { kind: .Denied, path: cmd.program.clone() } }
+    fn self_path() -> str fails { std.sys.IoError } { "" }
+    fn pid() -> u32 { 0 }
+    fn kill(_pid: u64, _sig: i32) fails { std.os.Errno } {}
+    fn ignore_sigpipe() {}
+    fn exit(_code: u8) {}
+}
+
+priv fn play(n: u32) -> core.Ask { .ResolveAndPlay { track_idx: n, video_id: "v$n" } }
+
+test "a resolve ends at its limit and ends at once when it is called off" {
+    provide { std.sys.Host, std.tasks.PoolTasks, JscUnlock, SixLine.Canned(""), http.Client.Stub(.empty()) } {
+        provide { GatedClient } {
+            let stop = std.sync.WaitFlag.new()
+            defer std.sync.WaitFlag.close(move stop)
+            let desk = Desk {}
+            assert (try desk.resolve_with("v1", stop, 50_000_000)) == .Err(.TimedOut)
+            stop.notify_all()
+            assert (try desk.resolve_with("v1", stop, 60_000_000_000)) == .Err(.Cancelled)
+        }
+    }
+}
+
+test "only the newest song that was asked for is resolved, and once" {
+    provide { std.sys.Host, std.tasks.PoolTasks, JscUnlock, SixLine.Canned(""), http.Client.Stub(.empty()) } {
+        stub_song()
+        let lanes = StreamLanes.new()
+        defer StreamLanes.release(move lanes)
+        let desk = Desk {}
+        for n in [1u32, 2, 3, 3] { assert lanes.takes(play(n)) }
+        assert !lanes.takes(.FetchNext { video_id: "v1" })
+        let heard = [told(lanes.now.next(mut desk)) for _ in 0u64..3]
+        assert heard == [[], [], ["ready v3"]]
+        assert lanes.now.jobs.len() == 0
+    }
+}
+
+test "a prefetch that has begun is kept for the song that waits, one still in line gives way" {
+    provide { std.sys.Host, std.tasks.PoolTasks, JscUnlock, SixLine.Canned(""), http.Client.Stub(.empty()) } {
+        stub_song()
+        provide { GatedClient } {
+            let lanes = StreamLanes.new()
+            defer StreamLanes.release(move lanes)
+            let desk = Desk {}
+            let _ = lanes.takes(.Prefetch { video_id: "v2" })
+            let _ = lanes.takes(play(2))
+            assert told(lanes.ahead.next(mut desk)) == ["ahead failed v2"] && lanes.now.jobs.len() == 1
+            let _ = lanes.takes(.Prefetch { video_id: "v3" })
+            let kept: Vec<str> = []
+            scope {
+                let ahead = fork { hear_once(lanes.ahead) }
+                let asked = GateCtrl.wait_asked()
+                let _ = lanes.takes(play(3))
+                GateCtrl.open_up()
+                kept = ahead.join().ok() ?? []
+                assert asked
+            }
+            assert kept == ["ready v3"]
+            assert lanes.now.jobs.len() == 1 && told(lanes.now.next(mut desk)).is_empty()
+        }
+    }
+}
+
+test "a failure is told with its reason, a song that was dropped says nothing" {
+    provide { std.sys.Host, std.tasks.PoolTasks, JscUnlock, SixLine.Canned(""), http.Client.Stub(.empty()) } {
+        provide { NoPrograms } {
+            let lanes = StreamLanes.new()
+            defer StreamLanes.release(move lanes)
+            let desk = Desk {}
+            let _ = lanes.takes(play(1))
+            let _ = lanes.takes(.Prefetch { video_id: "v2" })
+            assert told(lanes.now.next(mut desk)) == ["failed No connection to YouTube Music. Press play to retry"]
+            assert told(lanes.ahead.next(mut desk)) == ["ahead failed v2"]
+            let _ = lanes.takes(play(1))
+            let _ = lanes.takes(.DropStream)
+            assert told(lanes.now.next(mut desk)).is_empty()
+        }
+    }
+}
+
+test "a drop ends a running prefetch too, so its song is resolved anew when it is played" {
+    provide { std.sys.Host, std.tasks.PoolTasks, JscUnlock, SixLine.Canned(""), http.Client.Stub(.empty()) } {
+        stub_song()
+        provide { GatedClient } {
+            let lanes = StreamLanes.new()
+            defer StreamLanes.release(move lanes)
+            let desk = Desk {}
+            let _ = lanes.takes(.Prefetch { video_id: "v2" })
+            let dropped: Vec<str> = []
+            scope {
+                let ahead = fork { hear_once(lanes.ahead) }
+                let asked = GateCtrl.wait_asked()
+                let _ = lanes.takes(.DropStream)
+                let _ = lanes.takes(play(2))
+                let _ = lanes.takes(.Prefetch { video_id: "v3" })
+                dropped = ahead.join().ok() ?? []
+                assert asked
+            }
+            GateCtrl.open_up()
+            assert dropped == ["ahead failed v2"]
+            assert lanes.now.jobs.len() == 1 && told(lanes.now.next(mut desk)) == ["ready v2"]
+        }
+    }
+}
+
+test "a promoted prefetch that is replaced says so" {
+    provide { std.sys.Host, std.tasks.PoolTasks, JscUnlock, SixLine.Canned(""), http.Client.Stub(.empty()) } {
+        provide { GatedClient } {
+            let lanes = StreamLanes.new()
+            defer StreamLanes.release(move lanes)
+            let _ = lanes.takes(.Prefetch { video_id: "v2" })
+            let replaced: Vec<str> = []
+            scope {
+                let ahead = fork { hear_once(lanes.ahead) }
+                let asked = GateCtrl.wait_asked()
+                let _ = lanes.takes(play(2))
+                let _ = lanes.takes(.Prefetch { video_id: "v3" })
+                replaced = ahead.join().ok() ?? []
+                assert asked
+            }
+            assert replaced == ["ahead failed v2"]
+        }
+    }
+}
+
+test "stream lanes share one visitor id across now and ahead" {
+    provide { std.sys.Host, std.tasks.PoolTasks, JscUnlock, SixLine.Canned(""), http.Client.Stub(.empty()) } {
+        stub_song()
+        let lanes = StreamLanes.new()
+        defer StreamLanes.release(move lanes)
+        let now_desk = Desk {}
+        lanes.now.greet(mut now_desk)
+        let ahead_desk = Desk {}
+        let _ = lanes.takes(.Prefetch { video_id: "v2" })
+        assert told(lanes.ahead.next(mut ahead_desk)) == ["ready v2"]
+        let visitor_reqs = [r.url.clone() for r in http.ClientStubCtrl.requests() if r.url.contains("visitor_id")]
+        assert visitor_reqs.len() == 1 && ahead_desk.guest == "g1"
+    }
+}
