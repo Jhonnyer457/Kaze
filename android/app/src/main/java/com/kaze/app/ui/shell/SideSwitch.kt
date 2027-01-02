@@ -1,5 +1,6 @@
 package com.kaze.app.ui.shell
 
+import androidx.compose.ui.graphics.Brush
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.clickable
@@ -49,7 +50,7 @@ fun SideSwitch(modifier: Modifier = Modifier) {
     val thumb = remember { Animatable(place) }
     val splash = remember { Animatable(SPLASH) }
     val known = remember { intArrayOf(Nav.crossings) }
-    LaunchedEffect(place) { thumb.animateTo(place, spring(0.6f, 420f)) }
+    LaunchedEffect(place) { thumb.animateTo(place, spring(0.52f, 380f)) }
     LaunchedEffect(Nav.crossings) {
         if (known[0] == Nav.crossings) return@LaunchedEffect
         known[0] = Nav.crossings
@@ -84,8 +85,8 @@ private fun DrawScope.drawSwitch(art: SwitchArt, at: Float, splash: Float) {
     val dp = art.dp
     val top = (size.height - TALL * dp) / 2
     val round = CornerRadius(TALL * dp / 2)
-    drawRoundRect(Ink.Raised, Offset(0f, top), Size(size.width, TALL * dp), round)
-    drawRoundRect(Ink.Line, Offset(dp / 2, top + dp / 2), Size(size.width - dp, TALL * dp - dp), round, art.line)
+    drawRoundRect(Color(0x8C1E120E), Offset(0f, top), Size(size.width, TALL * dp), round)
+    drawRoundRect(Color(0x38FF915A), Offset(dp / 2, top + dp / 2), Size(size.width - dp, TALL * dp - dp), round, art.line)
     drawThumb(art, (GAP + at * THUMB) * dp, top + GAP * dp)
     logo(art.tube, (GAP + THUMB / 2) * dp, 1f - at)
     logo(art.music, (GAP + THUMB * 1.5f) * dp, at)
@@ -96,11 +97,8 @@ private fun DrawScope.drawSwitch(art: SwitchArt, at: Float, splash: Float) {
 private fun DrawScope.drawThumb(art: SwitchArt, x: Float, y: Float) {
     val dp = art.dp
     val tall = (TALL - GAP * 2) * dp
-    drawRoundRect(Ink.Blood, Offset(x, y), Size(THUMB * dp, tall), CornerRadius(tall / 2))
-    art.drips.rewind()
-    hang(art.drips, x + THUMB * 0.36f * dp, y + tall - 3f * dp, y + tall + 7f * dp, 1.9f * dp)
-    hang(art.drips, x + THUMB * 0.62f * dp, y + tall - 3f * dp, y + tall + 3.5f * dp, 1.6f * dp)
-    drawPath(art.drips, Ink.Blood)
+    val glow = Brush.linearGradient(listOf(Color(0xFFFF7B3A), Color(0xFFC93D12)), Offset(x, y), Offset(x + THUMB * dp, y + tall))
+    drawRoundRect(glow, Offset(x, y), Size(THUMB * dp, tall), CornerRadius(tall / 2))
 }
 
 /** [lit] 1 is white on the thumb, 0 is quiet on the capsule. */

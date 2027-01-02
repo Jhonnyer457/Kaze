@@ -71,7 +71,7 @@ private fun Asked(query: String, modifier: Modifier, onChange: () -> Unit, end: 
 private fun Name(modifier: Modifier) {
     val home = if (Nav.side == Side.Tube) Spot.TubeHome else Spot.MusicHome
     Row(modifier.height(48.dp).press("Go to home") { Nav.open(home) }, Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
-        Image(painterResource(R.drawable.kaze_mark), null, Modifier.size(26.dp))
+        Image(painterResource(R.drawable.kaze_mark), null, Modifier.size(26.dp).spinOnCross())
         // The name gives way first when the screen is narrow or the text is large.
         BasicText("Kaze", style = TextStyle(fontFamily = Type.Gothic, color = Ink.Text), maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(10.sp, 24.sp, 0.5.sp))
     }

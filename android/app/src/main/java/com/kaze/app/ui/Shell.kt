@@ -1,5 +1,6 @@
 package com.kaze.app.ui
 
+import com.kaze.app.ui.shell.riseOnCross
 import com.kaze.app.ui.saved.DownloadsPage
 import com.kaze.app.ui.saved.SavedListPage
 import com.kaze.app.ui.shorts.ShortsHeld
@@ -96,7 +97,7 @@ private fun Whole(held: SaveableStateHolder) {
     Box(Modifier.fillMaxSize().background(Ink.Back)) {
         Box(Modifier.fillMaxSize()) {
             val place = Place(Nav.side, Nav.here, Nav.tabs.indexOf(Nav.tab), Nav.stack.size)
-            AnimatedContent(place, Modifier.fillMaxSize().windowInsetsPadding(sides).clipToBounds().swipePages(), { slide(initialState, targetState) }, label = "page", contentKey = { it.side to it.spot }) { at ->
+            AnimatedContent(place, Modifier.fillMaxSize().windowInsetsPadding(sides).clipToBounds().swipePages().riseOnCross(), { slide(initialState, targetState) }, label = "page", contentKey = { it.side to it.spot }) { at ->
                 held.SaveableStateProvider("${at.side} ${at.spot}") { Box(Modifier.fillMaxSize().background(Ink.Back).padding(top = if (at.spot.isWhole) 0.dp else top)) { CompositionLocalProvider(LocalTop provides top) { Page(at.spot, pad, if (at.spot.isText) Modifier.fillMaxSize().wrapContentWidth().widthIn(max = 720.dp) else Modifier) } } }
             }
             // Pages end below the bar and show their own colour through it. Shorts fill the screen, so there it only lies over them.

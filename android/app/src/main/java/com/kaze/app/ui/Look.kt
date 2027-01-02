@@ -1,5 +1,6 @@
 package com.kaze.app.ui
 
+import androidx.compose.foundation.border
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import com.kaze.app.play.Step
@@ -103,7 +104,7 @@ fun Tap(icon: ImageVector, says: String, modifier: Modifier = Modifier, size: Dp
 
 @Composable
 fun Chip(label: String, on: Boolean, onPress: () -> Unit) {
-    Box(Modifier.height(34.dp).clip(RoundedCornerShape(9.dp)).background(if (on) Ink.Text else Ink.Chip).clickable(role = Role.Tab, onClick = onPress).padding(horizontal = 13.dp), Alignment.Center) {
+    Box(Modifier.height(34.dp).clip(RoundedCornerShape(9.dp)).background(if (on) Color(0xEBFFEEE4) else Color(0x8C1E120E)).border(1.dp, if (on) Color.Transparent else Color(0x38FF915A), RoundedCornerShape(9.dp)).clickable(role = Role.Tab, onClick = onPress).padding(horizontal = 13.dp), Alignment.Center) {
         Text(label, style = Type.Label, color = if (on) Ink.Back else Ink.Text, maxLines = 1)
     }
 }

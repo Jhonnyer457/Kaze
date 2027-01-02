@@ -1,5 +1,11 @@
 package com.kaze.app.ui.shell
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
@@ -17,6 +23,7 @@ private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLA
 
 internal fun DrawScope.emoji(text: String, x: Float, y: Float, size: Float, turn: Float, alpha: Float) = drawIntoCanvas {
     val c = it.nativeCanvas
+    paint.color = 0xFFFFE3D2.toInt()
     paint.textSize = size
     paint.alpha = (alpha.coerceIn(0f, 1f) * 255).toInt()
     c.save()
@@ -39,4 +46,32 @@ fun Ambient() {
             emoji(if (i % 2 == 0) "🍁" else "🍂", size.width * chance(i, 3f) + sway, size.height * (q * 1.1f - 0.05f), (14f + 10f * chance(i, 8f)) * density, q * 360f, 0.35f)
         }
     }
+}
+
+/** Sube de 0 a 1 en cada cambio entre videos y música, cuando la brisa empieza a retirarse. */
+@Composable
+private fun afterCross(wait: Int, long: Int): State<Float> {
+    val k = remember { Animatable(1f) }
+    val seen = remember { intArrayOf(com.kaze.app.ui.Nav.crossings) }
+    val turn = com.kaze.app.ui.Nav.crossings
+    LaunchedEffect(turn) {
+        if (seen[0] == turn) { k.snapTo(1f); return@LaunchedEffect }
+        seen[0] = turn
+        k.snapTo(0f)
+        k.animateTo(1f, tween(long, wait, FastOutSlowInEasing))
+    }
+    return k.asState()
+}
+
+@Composable
+fun Modifier.spinOnCross(): Modifier {
+    val k by afterCross(DRAIN_AT.toInt(), 500)
+    return graphicsLayer { rotationZ = 360f * k; val big = 1f + 0.25f * sin(3.1416f * k); scaleX = big; scaleY = big }
+}
+
+@Composable
+fun Modifier.riseOnCross(): Modifier {
+    val k by afterCross(DRAIN_AT.toInt(), 420)
+    return graphicsLayer { translationY = (1f - k) * 16.dp.toPx(); val s = 0.985f + 0.015f * k; scaleX = s; scaleY = s }
+        .then(if (k > 0f && k < 1f) Modifier.blur((6f * (1f - k)).dp) else Modifier)
 }
