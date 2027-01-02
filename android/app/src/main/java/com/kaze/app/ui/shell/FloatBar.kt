@@ -65,7 +65,7 @@ fun FloatBar(modifier: Modifier = Modifier) {
             BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().pane(32.dp, shade = 14.dp).padding(horizontal = BAR_EDGE)) {
                 val each = maxWidth / tabs.size
                 Box(Modifier.offset { IntOffset((each.toPx() * place.value).roundToInt(), 0) }.width(each).fillMaxHeight().padding(vertical = 5.dp)
-                    .background(Color(0xCC7A2323), CircleShape).border(1.dp, Color(0x66FF6B6B), CircleShape))
+                    .background(Color(0x40FF6B2B), CircleShape).border(1.dp, Color(0x59FF824B), CircleShape))
                 Tabs(tabs, at, place, Modifier.fillMaxSize())
             }
             Box(Modifier.width(76.dp).fillMaxHeight().pane(32.dp, shade = 14.dp)) { AccountButton(Modifier.fillMaxSize()) }

@@ -1,5 +1,6 @@
 package com.kaze.app.ui.shell
 
+import androidx.compose.ui.graphics.drawscope.Stroke
 import android.animation.ValueAnimator
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -38,8 +39,8 @@ private const val DRAINED = 860f
 private const val CROSS_LONG = 980f
 private const val FILL_AT = 120f
 private const val FILLED = 520f
-private const val FIRST_DRAIN_AT = 760f
-private const val FIRST_LONG = 1100f
+private const val FIRST_DRAIN_AT = 1450f
+private const val FIRST_LONG = 2100f
 private const val CALM_IN = 50f
 private const val CALM_LONG = 150f
 /** Once the screen is covered, a late frame moves the blood by no more than this, so work on the new page never makes it jump. */
@@ -92,8 +93,8 @@ fun Crossing() {
         val scene = Scene(size, density, side)
         onDrawBehind {
             when (run.kind) {
-                Kind.First -> leaves(scene, run.age, FIRST_LONG)
-                Kind.Cross -> leaves(scene, run.age, CROSS_LONG)
+                Kind.First -> splash(run.age)
+                Kind.Cross -> breeze(run.age)
                 Kind.Calm -> calmFade(scene, run.age, run.opening)
             }
         }
@@ -146,11 +147,33 @@ internal fun DrawScope.leafFall(p: Path, time: Float, count: Int, big: Float, al
     }
 }
 
-private fun DrawScope.leaves(s: Scene, age: Float, long: Float) {
-    val seen = part(age, 0f, POUR) * (1f - soft(part(age, long - 300f, long)))
-    drawRect(Color(0xFF140B07), alpha = seen)
-    leafFall(s.moving, age, 70, 16f * s.dp, seen)
-    drawMark(s.mark, s.left, s.top, 0f, alpha = seen)
+/** Apertura: resplandor, anillo que se expande, hoja flotando y el nombre. */
+private fun DrawScope.splash(age: Float) {
+    val seen = 1f - soft(part(age, FIRST_DRAIN_AT, FIRST_LONG))
+    val d = density
+    val mid = Offset(size.width / 2, size.height / 2)
+    drawRect(Brush.radialGradient(listOf(Color(0xFF3D1608), Color(0xFF120704), Color(0xFF070302)), mid, size.height * 0.6f), alpha = seen)
+    val ring = part(age, 0f, 1600f)
+    drawCircle(Color(0xFFFF7B3A), 70f * d * (0.6f + 1.3f * ring), mid, seen * 0.4f * sin(PI.toFloat() * ring), Stroke(1.5f * d))
+    val pop = soft(part(age, 0f, 900f))
+    val bob = sin(age / 2200f * 2f * PI.toFloat())
+    val shown = pop * seen
+    emoji("🍁", mid.x, mid.y - (30f + 4f * bob) * d + (1f - pop) * 10f * d, 56f * d * (0.82f + 0.18f * pop), bob * 6f, shown)
+    emoji("Kaze", mid.x, mid.y + (40f + (1f - pop) * 10f) * d, 34f * d, 0f, shown)
+}
+
+/** Cambio entre videos y música: fundido corto y una brisa de cinco hojas. */
+private fun DrawScope.breeze(age: Float) {
+    drawRect(Ink.Back, alpha = soft(part(age, 0f, POUR)) * (1f - soft(part(age, DRAIN_AT, CROSS_LONG))))
+    val d = density
+    for (i in 0 until 5) {
+        val q = part(age, i * 50f, i * 50f + 750f)
+        if (q <= 0f || q >= 1f) continue
+        val e = 1f - (1f - q) * (1f - q) * (1f - q)
+        val x = size.width * (0.2f + 0.6f * chance(i, 1.3f)) + (-20f + 130f * e) * d
+        val y = size.height * (0.15f + 0.55f * chance(i, 4.1f)) + (20f - 110f * e) * d
+        emoji(if (i % 2 == 0) "🍁" else "🍂", x, y, 24f * d * (0.7f + 0.4f * e), 140f * e, 0.85f * minOf(q / 0.3f, (1f - q) / 0.7f))
+    }
 }
 
 /** For people who turned the effects or all animations off. */

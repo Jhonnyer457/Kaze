@@ -36,17 +36,17 @@ import com.kaze.app.R
 import coil3.compose.AsyncImage
 
 object Ink {
-    val Back = Color(0xFF0A0708)
-    val Deep = Color(0xFF070505)
-    val Raised = Color(0xFF171213)
-    val Chip = Color(0xFF241C1E)
-    val Line = Color(0xFF2C2124)
-    val Text = Color(0xFFF6F0F0)
-    val Dim = Color(0xFFB5AAAC)
-    val Faint = Color(0xFF8B7F81)
-    val Blood = Color(0xFFE0122F)
-    val Bright = Color(0xFFFF3550)
-    val Dried = Color(0xFF4A0D18)
+    val Back = Color(0xFF0A0605)
+    val Deep = Color(0xFF070302)
+    val Raised = Color(0xFF1C0F0B)
+    val Chip = Color(0xFF2A1812)
+    val Line = Color(0xFF3A2219)
+    val Text = Color(0xFFF5F0EC)
+    val Dim = Color(0xFFB8A69D)
+    val Faint = Color(0xFF8C7A70)
+    val Blood = Color(0xFFFF6B2B)
+    val Bright = Color(0xFFFF9B6B)
+    val Dried = Color(0xFF5C200B)
 }
 
 object Type {

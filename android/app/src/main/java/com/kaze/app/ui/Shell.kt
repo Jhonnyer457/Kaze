@@ -104,6 +104,7 @@ private fun Whole(held: SaveableStateHolder) {
         }
         // Opened like a book, the bar stays on the right half and off the crease.
         val aside = LocalCrease.current?.takeIf { !it.flat }?.let { with(LocalDensity.current) { it.to.toDp() } } ?: 0.dp
+        if (!bare) com.kaze.app.ui.shell.Ambient()
         AnimatedVisibility(!bare, Modifier.align(Alignment.BottomCenter).padding(start = aside), slideInVertically(tween(280)) { it }, slideOutVertically(tween(200)) { it }) { Floating(mini, under) }
         DrawerHost()
         // Apart from the pages, which move and fade in layers: a web view may crash Android there.
