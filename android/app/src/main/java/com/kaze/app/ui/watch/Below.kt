@@ -1,5 +1,10 @@
 package com.kaze.app.ui.watch
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.BoxWithConstraints
+import com.kaze.app.ui.shell.shimmer
+import com.kaze.app.ui.shell.miniLeaves
+import androidx.compose.foundation.border
 import androidx.compose.foundation.lazy.LazyListScope
 import com.kaze.app.play.Step
 import com.kaze.app.data.Side
@@ -57,17 +62,30 @@ internal class BelowActs(val about: () -> Unit, val talk: () -> Unit, val speed:
 @Composable
 internal fun Below(item: Playing, now: Now, held: WatchHeld, list: LazyListState, scope: CoroutineScope, acts: BelowActs, modifier: Modifier = Modifier, withAhead: Boolean = true) {
     val watch = held.watch
-    LazyColumn(modifier.fillMaxSize(), list, WindowInsets.navigationBars.asPaddingValues()) {
-        item("title", "title") { TitleBlock(item, watch, acts.about) }
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        // En pantallas bajas el bloque se desplaza con la lista para no taparla.
+        val pinned = maxHeight > 420.dp
+        val meta: @Composable () -> Unit = {
+            Column(Modifier.fillMaxWidth().graphicsLayer().background(Ink.Back).padding(bottom = 6.dp)) {
+                TitleBlock(item, watch!!, acts.about)
+                if (watch.video.by.isNotEmpty()) ChannelRow(watch)
+                Actions(item, watch, now, acts.speed)
+                held.talk?.let { TalkCard(it, acts.talk) }
+            }
+        }
+        Column(Modifier.fillMaxSize()) {
+            if (watch != null && pinned) meta()
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, WindowInsets.navigationBars.asPaddingValues()) {
         if (watch == null) {
+            item("title", "title") { TitleBlock(item, watch, acts.about) }
             item("load", "load") { if (OFFLINE in held.trouble && rememberSaved(Side.Tube, item.id)?.step == Step.Done) Notice("Playing from your downloads", "Comments and suggestions come back with the internet.", "Try again") { scope.launch { held.load() } }
                 else if (held.trouble.isNotEmpty()) Notice(held.trouble, action = "Try again") { scope.launch { held.load() } } else Waiting() }
             return@LazyColumn
         }
-        if (watch.video.by.isNotEmpty()) item("channel", "channel") { ChannelRow(watch) }
-        item("actions", "actions") { Actions(item, watch, now, acts.speed) }
-        held.talk?.let { talk -> item("talk", "talk") { TalkCard(talk, acts.talk) } }
+        if (!pinned) item("meta", "meta") { meta() }
         if (withAhead) aheadItems(held, scope) { NextCard(it) }
+            }
+        }
     }
 }
 
@@ -89,11 +107,11 @@ private fun LazyListScope.aheadItems(held: WatchHeld, scope: CoroutineScope, loo
 @Composable
 private fun TitleBlock(item: Playing, watch: Watch?, onAbout: () -> Unit) {
     val open = if (watch == null) Modifier else Modifier.clickable(onClickLabel = "Show the description", role = Role.Button, onClick = onAbout)
-    Column(Modifier.fillMaxWidth().then(open).padding(horizontal = 14.dp, vertical = 12.dp), Arrangement.spacedBy(5.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x9E22130D)).border(1.dp, Color(0x3DFF915A), RoundedCornerShape(14.dp)).miniLeaves().then(open).padding(12.dp), Arrangement.spacedBy(5.dp)) {
         Text(watch?.video?.title.orEmpty().ifEmpty { item.title }, style = Type.Title.copy(fontSize = Type.Head.fontSize * 1.12f, lineHeight = Type.Head.lineHeight * 1.12f), maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (watch != null) Row(verticalAlignment = Alignment.CenterVertically) {
             Text(listOf(watch.views, watch.`when`).filter { it.isNotEmpty() }.joinToString(" • "), Modifier.weight(1f, false), style = Type.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("  ...more", style = Type.Small, color = Ink.Text)
+            Text("  ...más", style = Type.Small, color = Ink.Text)
         }
     }
 }
@@ -130,7 +148,7 @@ internal fun FollowButton(watch: Watch) {
             Unit
         }
     }
-    Box(Modifier.heightIn(min = 48.dp).press(sink = 0.95f, onPress = press), Alignment.Center) { FollowPlate(on, v.byId, 2f, 36.dp) }
+    Box(Modifier.heightIn(min = 48.dp).press(sink = 0.95f, onPress = press), Alignment.Center) { Box(if (on) Modifier else Modifier.clip(RoundedCornerShape(50)).shimmer()) { FollowPlate(on, v.byId, 2f, 36.dp) } }
 }
 
 @Composable
@@ -231,7 +249,7 @@ private fun TalkCard(talk: TalkHeld, onOpen: () -> Unit) {
 private fun NextHead() {
     val on by Settings.autoplay.flow.collectAsState()
     Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Up next", Modifier.weight(1f), style = Type.Head)
+        Text("A continuación", Modifier.weight(1f), style = Type.Head)
         Row(Modifier.heightIn(min = 48.dp).toggleable(on, role = Role.Switch) { Settings.autoplay.set(it) }, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             Text("Reproducción automática", style = Type.Label, color = Ink.Dim)
             Switch(on, null)
@@ -267,7 +285,7 @@ private fun NextRow(v: Video) {
 @Composable
 private fun NextCard(v: Video) {
     Column(Modifier.fillMaxWidth().press("Reproducir") { Play.video(v) }.padding(bottom = 16.dp)) {
-        NextStill(v, Modifier.fillMaxWidth(), RectangleShape, 8.dp)
+        NextStill(v, Modifier.fillMaxWidth().padding(horizontal = 10.dp), RoundedCornerShape(16.dp), 8.dp)
         Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 11.dp), Arrangement.spacedBy(12.dp)) {
             if (v.face.isNotEmpty()) Face(v.face, v.by, 36.dp)
             Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {

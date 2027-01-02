@@ -1,5 +1,10 @@
 package com.kaze.app.ui.watch
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -44,13 +49,12 @@ private val MELT = 32.dp
 internal fun Panel(title: String, onClose: () -> Unit, content: @Composable (room: PaddingValues) -> Unit) {
     BackHandler(onBack = onClose)
     val drawer = LocalDrawer.current
-    val blood = rememberBleeding(8f, fresh = true)
     val head = if (drawer) 68.dp else 56.dp
     val foot = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    Box(Modifier.fillMaxSize().background(Ink.Back).pointerInput(Unit) {}) {
+    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).background(Color(0xF5100906)).border(1.dp, Color(0x57FF915A), RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).pointerInput(Unit) {}) {
         content(PaddingValues(top = head + MELT, bottom = foot))
         // The text scrolls away under this blood.
-        Column(Modifier.fillMaxWidth().height(head).meltOver(blood, 25.dp, MELT).then(if (drawer) Modifier else Modifier.pullToClose(onClose))) {
+        Column(Modifier.fillMaxWidth().height(head).background(Brush.verticalGradient(listOf(Color(0xFF3A1B0D), Color(0xFF100906)))).then(if (drawer) Modifier else Modifier.pullToClose(onClose))) {
             if (drawer) Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 9.dp).size(36.dp, 4.dp).background(Color.White.copy(alpha = 0.6f), CircleShape))
             Row(Modifier.fillMaxWidth().weight(1f).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), style = Type.Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -65,8 +69,10 @@ internal fun AboutPanel(watch: Watch, title: String, onClose: () -> Unit) = Pane
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(room).padding(16.dp), Arrangement.spacedBy(14.dp)) {
         Text(title, style = Type.Title)
         val facts = listOfNotNull(watch.likes.takeIf { hasNumber(it) }?.let { "$it likes" }, watch.views.ifEmpty { null }, watch.`when`.ifEmpty { null })
-        if (facts.isNotEmpty()) Text(facts.joinToString(" • "), style = Type.Label, color = Ink.Dim)
-        if (watch.video.about.isNotBlank()) Text(linked(watch.video.about), style = Type.Body) else Text("Sin descripción", style = Type.Body, color = Ink.Dim)
+        if (facts.isNotEmpty()) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x0DFFFFFF)).padding(12.dp)) {
+            facts.forEach { Text(it, Modifier.weight(1f), style = Type.Label, textAlign = TextAlign.Center) }
+        }
+        if (watch.video.about.isNotBlank()) Text(linked(watch.video.about), Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x0AFFFFFF)).padding(14.dp), style = Type.Body) else Text("Sin descripción", style = Type.Body, color = Ink.Dim)
     }
 }
 

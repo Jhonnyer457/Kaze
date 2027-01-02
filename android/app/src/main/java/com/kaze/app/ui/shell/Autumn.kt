@@ -1,5 +1,7 @@
 package com.kaze.app.ui.shell
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.graphicsLayer
@@ -74,4 +76,34 @@ fun Modifier.riseOnCross(): Modifier {
     val k by afterCross(DRAIN_AT.toInt(), 420)
     return graphicsLayer { translationY = (1f - k) * 16.dp.toPx(); val s = 0.985f + 0.015f * k; scaleX = s; scaleY = s }
         .then(if (k > 0f && k < 1f) Modifier.blur((6f * (1f - k)).dp) else Modifier)
+}
+
+@Composable
+private fun clock(): State<Float> = produceState(0f) { val from = withFrameMillis { it }; while (true) withFrameMillis { value = (it - from) / 1000f } }
+
+/** Hojitas que caen dentro de una tarjeta. */
+@Composable
+fun Modifier.miniLeaves(): Modifier {
+    if (!Settings.bloodEffects.value) return this
+    val time = clock()
+    return drawBehind {
+        for (i in 0 until 6) {
+            val q = (chance(i, 2f) + time.value / (4f + 4f * chance(i, 4f))) % 1f
+            emoji("🍁", size.width * chance(i, 3f) + q * 18.dp.toPx(), q * size.height, 12.dp.toPx(), q * 220f, 0.35f * sin(3.1416f * q))
+        }
+    }
+}
+
+/** Un destello que cruza el botón cada 3,6 segundos. */
+@Composable
+fun Modifier.shimmer(): Modifier {
+    val time = clock()
+    return drawWithContent {
+        drawContent()
+        val q = ((time.value % 3.6f) / 3.6f - 0.6f) / 0.4f
+        if (q > 0f) {
+            val x = size.width * (q * 2.6f - 1f)
+            drawRect(Brush.linearGradient(listOf(Color.Transparent, Color(0x47FFDCBE), Color.Transparent), Offset(x, 0f), Offset(x + size.width * 0.6f, size.height)))
+        }
+    }
 }

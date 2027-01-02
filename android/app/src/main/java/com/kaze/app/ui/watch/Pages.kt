@@ -49,7 +49,8 @@ internal class WatchHeld(val id: String) {
     suspend fun load() {
         if (watch != null) return
         trouble = ""
-        val got = attempt({ trouble = it }) { YouTube.watch(id) } ?: return
+        var got = attempt({ trouble = it }) { YouTube.watch(id) } ?: return
+        if (got.talk.isEmpty()) attempt({}) { YouTube.watch(id) }?.takeIf { it.talk.isNotEmpty() }?.let { got = it }
         if (watch != null) return
         take(got.ahead)
         talk = got.talk.takeIf { it.isNotEmpty() }?.let { TalkHeld(it) }
